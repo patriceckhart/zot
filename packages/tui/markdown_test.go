@@ -33,8 +33,8 @@ func TestRenderMarkdownTableWrapsToWidth(t *testing.T) {
 			secondRow = i
 		}
 	}
-	if secondRow < 5 || !equalInts(dividers, []int{1, secondRow - 1, len(lines) - 1}) {
-		t.Fatalf("expected dividers after the header and both body rows, got:\n%s", plain)
+	if secondRow < 5 || !equalInts(dividers, []int{1, secondRow - 1}) {
+		t.Fatalf("expected dividers only between rows, got:\n%s", plain)
 	}
 	want := pipePositions(lines[0])
 	for i, line := range lines[1:] {
@@ -56,7 +56,7 @@ func TestRenderMarkdownTableAlignsColumns(t *testing.T) {
 	out := RenderMarkdown(in, Dark, 80)
 	plain := stripANSI(out)
 	lines := strings.Split(plain, "\n")
-	if len(lines) != 10 {
+	if len(lines) != 9 {
 		t.Fatalf("got %d lines:\n%s", len(lines), plain)
 	}
 	counts := make([]int, len(lines))

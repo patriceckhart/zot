@@ -536,7 +536,7 @@ PowerShell is blocked while `/jail` is active because the existing shell checks 
 
 ## Modes
 
-- **Interactive** (default): chat TUI with streaming output, spinner, cost meter, slash commands. Markdown tables show a column-aligned divider after every row, including the last. Wrapped cells stay together above their row's divider.
+- **Interactive** (default): chat TUI with streaming output, spinner, cost meter, slash commands. Markdown tables show column-aligned dividers between rows, but not below the final data row. Wrapped lines stay together within each row.
 - **Print**: `zot -p "prompt"` runs the agent to completion and writes only the final assistant text to stdout.
 - **Stream**: `zot --stream "prompt"` runs without the TUI and writes assistant text to stdout as it arrives. Tool activity goes to stderr.
 - **Piped input**: when no mode is specified, piped stdin selects print mode. Print, stream, and JSON modes prepend piped stdin to the positional prompt, separated by a newline. For example, `echo "list all go files" | zot` or `cat README.md | zot -p "summarize this text"`.

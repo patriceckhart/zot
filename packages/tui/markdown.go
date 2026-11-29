@@ -289,7 +289,9 @@ func renderTable(block []string, th Theme, maxWidth int) []string {
 	out := make([]string, 0, 2*len(rows))
 	for i, row := range rendered {
 		out = append(out, renderTableRow(row, widths, aligns, th, i == 0)...)
-		out = append(out, separator)
+		if i == 0 || i+1 < len(rendered) {
+			out = append(out, separator)
+		}
 	}
 	return out
 }
