@@ -285,11 +285,11 @@ func renderTable(block []string, th Theme, maxWidth int) []string {
 	}
 	fitTableWidths(widths, maxWidth)
 
-	out := make([]string, 0, len(rows)+1)
-	out = append(out, renderTableRow(rendered[0], widths, aligns, th, true)...)
-	out = append(out, renderTableSeparator(widths, aligns, th))
-	for _, row := range rendered[1:] {
-		out = append(out, renderTableRow(row, widths, aligns, th, false)...)
+	separator := renderTableSeparator(widths, aligns, th)
+	out := make([]string, 0, 2*len(rows))
+	for i, row := range rendered {
+		out = append(out, renderTableRow(row, widths, aligns, th, i == 0)...)
+		out = append(out, separator)
 	}
 	return out
 }
