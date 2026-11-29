@@ -103,10 +103,15 @@ func TestContinuousServeFirstCatalogIncludesCopilotVision(t *testing.T) {
 		if err := client.CallInto(ctx, "model.list", params, &got); err != nil {
 			t.Fatal(err)
 		}
-		if len(got.Models) != 3 {
-			t.Fatalf("models=%v", got.Models)
-		}
+		copilotCount := 0
 		for _, row := range got.Models {
+			if string(row["provider"]) != `"github-copilot"` {
+				if params["provider"] != nil {
+					t.Fatalf("provider-scoped list returned %s", row["provider"])
+				}
+				continue
+			}
+			copilotCount++
 			var id string
 			json.Unmarshal(row["id"], &id)
 			switch id {
@@ -125,6 +130,9 @@ func TestContinuousServeFirstCatalogIncludesCopilotVision(t *testing.T) {
 			default:
 				t.Fatalf("unexpected model %s", id)
 			}
+		}
+		if copilotCount != 3 {
+			t.Fatalf("got %d Copilot models, want 3", copilotCount)
 		}
 	}
 	if _, err := os.Stat(ModelCachePath()); !os.IsNotExist(err) {

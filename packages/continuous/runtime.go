@@ -372,6 +372,10 @@ func (r *Runtime) Conversation(ctx context.Context, id string) (Conversation, er
 // Configure compares the conversation revision, not the global store revision,
 // so unrelated conversations do not cause false client conflicts.
 func (r *Runtime) Configure(ctx context.Context, id string, expected uint64, config AgentConfig) (Conversation, error) {
+	return r.configure(ctx, id, expected, config, nil)
+}
+
+func (r *Runtime) configure(ctx context.Context, id string, expected uint64, config AgentConfig, validate func(context.Context, AgentConfig, AgentConfig) error) (Conversation, error) {
 	if err := config.validate(); err != nil {
 		return Conversation{}, err
 	}
@@ -386,6 +390,14 @@ func (r *Runtime) Configure(ctx context.Context, id string, expected uint64, con
 		}
 		if c.Revision != expected {
 			return c, storage.ErrConflict
+		}
+		if validate != nil {
+			if err := validate(ctx, c.Config, config); err != nil {
+				return Conversation{}, err
+			}
+			// An unrelated store write can cause a retry. The revision
+			// check still ensures the validated config has not changed.
+			validate = nil
 		}
 		c.Config, c.Revision = config, snap.Revision()+1
 		c.ConfigRevision++

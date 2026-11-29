@@ -109,7 +109,6 @@ type continuousCatalog struct {
 	gate        chan struct{}
 	connections map[string]Resolved
 	attempted   map[string]bool
-	selected    string
 	diagnostics io.Writer
 }
 
@@ -131,10 +130,23 @@ func continuousLocalBaseURL(name string) (string, error) {
 
 func newContinuousCatalog(host Resolved, diagnostics io.Writer) *continuousCatalog {
 	host.continuousCatalog = nil
-	return &continuousCatalog{gate: make(chan struct{}, 1), connections: map[string]Resolved{host.Provider: host}, attempted: map[string]bool{host.Provider: true}, selected: host.Provider, diagnostics: diagnostics}
+	return &continuousCatalog{gate: make(chan struct{}, 1), connections: map[string]Resolved{host.Provider: host}, attempted: map[string]bool{host.Provider: true}, diagnostics: diagnostics}
 }
 
-func (c *continuousCatalog) inference(ctx context.Context, host Resolved, config continuous.AgentConfig, switching bool) (Resolved, error) {
+func continuousConfigProvider(host Resolved, config continuous.AgentConfig) string {
+	if name := canonicalProvider(config.Provider); name != "" {
+		return name
+	}
+	return host.Provider
+}
+
+func (c *continuousCatalog) validateConfigChange(ctx context.Context, host Resolved, previous, proposed continuous.AgentConfig) error {
+	changed := continuousConfigProvider(host, previous) != continuousConfigProvider(host, proposed)
+	_, err := c.inference(ctx, host, proposed, changed)
+	return err
+}
+
+func (c *continuousCatalog) inference(ctx context.Context, host Resolved, config continuous.AgentConfig, providerChanged bool) (Resolved, error) {
 	select {
 	case c.gate <- struct{}{}:
 	case <-ctx.Done():
@@ -144,10 +156,7 @@ func (c *continuousCatalog) inference(ctx context.Context, host Resolved, config
 	if err := ctx.Err(); err != nil {
 		return Resolved{}, err
 	}
-	name := canonicalProvider(config.Provider)
-	if name == "" {
-		name = host.Provider
-	}
+	name := continuousConfigProvider(host, config)
 	if err := CheckProviderEnabled(name); err != nil {
 		return Resolved{}, err
 	}
@@ -179,7 +188,7 @@ func (c *continuousCatalog) inference(ctx context.Context, host Resolved, config
 		}
 		c.connections[name] = connection
 	}
-	if !c.attempted[name] || (switching && c.selected != name) {
+	if !c.attempted[name] || providerChanged {
 		if err := prepareContinuousModelCapabilities(ctx, connection, c.diagnostics); err != nil {
 			return Resolved{}, err
 		}
@@ -193,15 +202,13 @@ func (c *continuousCatalog) inference(ctx context.Context, host Resolved, config
 			config.Model = defaultModelForProvider(name)
 		}
 	}
-	// Clear the model so resolution uses refreshed output limits even for the
-	// startup model, while inheriting this connection's credential and endpoint.
+	// Use fresh limits when available, but do not reject the startup model
+	// simply because optional discovery failed or omitted it.
+	if name == host.Provider && config.Model == host.Model {
+		if _, err := provider.FindModel(name, config.Model); err != nil {
+			return connection, nil
+		}
+	}
 	connection.Model = ""
-	resolved, err := continuousInference(ctx, connection, config)
-	if err != nil {
-		return Resolved{}, err
-	}
-	if switching {
-		c.selected = name
-	}
-	return resolved, nil
+	return continuousInference(ctx, connection, config)
 }

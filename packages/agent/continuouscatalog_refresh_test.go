@@ -236,6 +236,32 @@ func continuousRefreshServeUncachedSelection(t *testing.T, explicit bool) {
 	}
 }
 
+func TestContinuousCatalogStartupModelSurvivesFailedDiscovery(t *testing.T) {
+	if continuousRefreshIsolated(t) {
+		return
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	ctx := context.Background()
+	host, err := resolve(ctx, Args{Provider: "openai", Model: "gpt-refresh-offline", APIKey: "synthetic", BaseURL: server.URL, skipModelDiscovery: true}, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareContinuousModelCapabilities(ctx, host, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	host.continuousCatalog = newContinuousCatalog(host, io.Discard)
+	engine := newContinuousEngine(host, nil, nil, func() *continuous.Service { return nil })
+	if _, err := engine.Build(ctx, continuous.Conversation{Config: continuous.AgentConfig{Provider: host.Provider, Model: host.Model}}); err != nil {
+		t.Fatalf("cannot build the selected startup model: %v", err)
+	}
+	if _, err := engine.Build(ctx, continuous.Conversation{Config: continuous.AgentConfig{Provider: host.Provider, Model: "gpt-refresh-unrelated"}}); err == nil {
+		t.Fatal("unrelated unknown model was accepted")
+	}
+}
+
 func TestContinuousCatalogRefreshSwitchLifecycle(t *testing.T) {
 	if continuousRefreshIsolated(t) {
 		return
@@ -270,7 +296,7 @@ func TestContinuousCatalogRefreshSwitchLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if requests.Load() != 1 || catalog.selected != name || selected.Provider != name || selected.Model != config.Model || selected.BaseURL != server.URL+"/v1" || selected.Credential != "" || !selected.HasCredential() || selected.MaxOutput != 4096 {
+	if requests.Load() != 1 || selected.Provider != name || selected.Model != config.Model || selected.BaseURL != server.URL+"/v1" || selected.Credential != "" || !selected.HasCredential() || selected.MaxOutput != 4096 {
 		t.Fatal("switch did not discover and resolve the selected keyless connection")
 	}
 	if got := continuousRefreshModel(t, name, config.Model); got.ContextWindow != 50001 {
@@ -283,7 +309,7 @@ func TestContinuousCatalogRefreshSwitchLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := catalog.inference(context.Background(), host, config, true); err != nil {
+	if err := catalog.validateConfigChange(context.Background(), host, config, continuous.AgentConfig{Provider: name, Model: "same-provider-model"}); err != nil {
 		t.Fatal(err)
 	}
 	if requests.Load() != 1 {
@@ -293,8 +319,8 @@ func TestContinuousCatalogRefreshSwitchLifecycle(t *testing.T) {
 	if _, err := continuousInference(context.Background(), host, continuous.AgentConfig{}); err != nil {
 		t.Fatal(err)
 	}
-	if catalog.selected != name || requests.Load() != 1 {
-		t.Fatal("ordinary build changed selection or refreshed startup provider")
+	if requests.Load() != 1 {
+		t.Fatal("ordinary build refreshed startup provider")
 	}
 	// Unlike a custom provider's permissive fallback, OpenAI rejects unknown
 	// IDs. The return switch must discover this ID BEFORE model validation.
@@ -308,13 +334,25 @@ func TestContinuousCatalogRefreshSwitchLifecycle(t *testing.T) {
 	if returned.Model != "gpt-refresh-on-return" || returned.Credential != host.Credential || returned.BaseURL != host.BaseURL {
 		t.Fatal("return switch lost the selected model or startup connection")
 	}
-	if catalog.selected != "openai" || requests.Load() != 2 {
+	if requests.Load() != 2 {
 		t.Fatal("return to startup provider did not refresh")
 	}
-	if _, err := catalog.inference(context.Background(), host, config, true); err != nil {
+	// Another conversation stayed on the custom provider while the first
+	// returned to OpenAI. A model-only change must not refresh it.
+	if err := catalog.validateConfigChange(context.Background(), host, config, continuous.AgentConfig{Provider: name, Model: "same-provider-model"}); err != nil {
 		t.Fatal(err)
 	}
-	if requests.Load() != 3 || continuousRefreshModel(t, name, config.Model).ContextWindow != 50003 {
+	if requests.Load() != 2 {
+		t.Fatal("a different conversation's switch triggered discovery for a model-only change")
+	}
+	// Two conversations switching to the same provider each need discovery,
+	// regardless of the last provider selected anywhere else in the host.
+	for i := 0; i < 2; i++ {
+		if err := catalog.validateConfigChange(context.Background(), host, continuous.AgentConfig{}, config); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if requests.Load() != 4 || continuousRefreshModel(t, name, config.Model).ContextWindow != 50004 {
 		t.Fatal("return switch reused stale capability metadata")
 	}
 }
@@ -393,9 +431,11 @@ func TestContinuousCatalogRefreshCredentialsAreConnectionScoped(t *testing.T) {
 			t.Fatal("listing executed a credential command")
 		}
 	}
+	previous := host.Provider
 	for _, name := range []string{names[0], names[0], names[1], names[0], names[1]} {
 		config := continuous.AgentConfig{Provider: name, Model: "pinned"}
-		resolved, err := catalog.inference(context.Background(), host, config, true)
+		resolved, err := catalog.inference(context.Background(), host, config, name != previous)
+		previous = name
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -436,7 +476,7 @@ func TestContinuousCatalogRefreshCredentialsAreConnectionScoped(t *testing.T) {
 		stop()
 		list()
 	}
-	if requests.Load() != before || reloadHost.continuousCatalog != catalog || catalog.selected != names[1] {
+	if requests.Load() != before || reloadHost.continuousCatalog != catalog {
 		t.Fatal("reload or repeated builds rediscovered or changed the lifetime catalog")
 	}
 	for _, name := range names[:2] {
@@ -622,8 +662,8 @@ func TestContinuousCatalogRefreshCancellationRequestAndGate(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("HTTP request context was not canceled")
 	}
-	if len(catalog.gate) != 0 || catalog.attempted[name] || catalog.selected != host.Provider {
-		t.Fatal("canceled discovery left the gate held or committed selection")
+	if len(catalog.gate) != 0 || catalog.attempted[name] {
+		t.Fatal("canceled discovery left the gate held or marked discovery attempted")
 	}
 	if m := continuousRefreshModel(t, name, "existing"); m.ContextWindow != 12345 || m.SupportsVision() == nil || !*m.SupportsVision() {
 		t.Fatal("cancellation cleared cached metadata")

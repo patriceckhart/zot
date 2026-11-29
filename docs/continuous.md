@@ -109,8 +109,9 @@ model metadata before resolving their startup configuration. The selected
 provider's existing discovery adapter runs before opening the listener (up to
 20 seconds), using its already resolved credential. Selecting another provider
 through `conversation.configure` refreshes that connection before validating the
-model ID. First-use builds (including recovered conversations) also discover
-that provider; subsequent builds, same-provider model changes, and `model.list`
+model ID, based on the provider saved for that conversation. First-use builds
+(including recovered conversations) also discover that provider. Subsequent
+builds, same-provider model changes, and `model.list`
 do not probe the network. Provider selections reuse host-lifetime credentials,
 so discovery does not rerun stored API key commands or query every configured
 provider. Engine reloads retain these connections; restart the host to pick up
@@ -119,8 +120,9 @@ changed credentials or endpoints.
 Unsupported discovery/authentication combinations (including subscription
 OpenAI/Anthropic/Google routes, Bedrock and local model managers) retain existing
 metadata. Discovery failure logs a generic warning and keeps the previous
-snapshot; cancellation interrupts discovery. ID-only responses preserve known
-metadata and leave new models' input capabilities unknown. Explicit user model
+snapshot. A missing catalogue entry does not prevent builds for the selected
+startup model. Cancellation interrupts discovery. ID-only responses preserve
+known metadata and leave new models' input capabilities unknown. Explicit user model
 entries take precedence. OpenRouter's advertised input modalities and Copilot's
 nullable vision capability are supported. Discoveries remain in memory, never
 in the shared model cache; no vision support is guessed from model names.

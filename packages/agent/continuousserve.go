@@ -410,9 +410,8 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		AvailableModels: func(ctx context.Context) ([]continuous.HostModel, error) {
 			return continuousAvailableModels(ctx, r)
 		},
-		ValidateConfig: func(ctx context.Context, config continuous.AgentConfig) error {
-			_, err := r.continuousCatalog.inference(ctx, r, config, true)
-			return err
+		ValidateConfigChange: func(ctx context.Context, previous, proposed continuous.AgentConfig) error {
+			return r.continuousCatalog.validateConfigChange(ctx, r, previous, proposed)
 		}}
 	plan, err := rt.RecoveryPreview(ctx)
 	if err != nil {
