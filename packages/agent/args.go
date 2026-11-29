@@ -38,11 +38,13 @@ type Args struct {
 	Model    string
 	APIKey   string
 
-	// inheritedCredential is populated only by swarm-agent mode from
-	// the supervisor's stdin. It is never accepted as a CLI argument.
-	inheritedCredential string
-	inheritedAuthMethod string
-	inheritedAccountID  string
+	// inheritedCredential is supplied by swarm supervisors or continuous
+	// host connections. It is never accepted as a CLI argument.
+	inheritedCredential         string
+	inheritedAuthMethod         string
+	inheritedAccountID          string
+	inheritedCredentialResolved bool // also reuse explicitly empty/keyless credentials
+	skipModelDiscovery          bool // continuous hosts own selected-provider discovery
 
 	BaseURL      string // override provider base URL (for tests/self-hosted)
 	SystemPrompt string

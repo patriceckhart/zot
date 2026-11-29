@@ -89,6 +89,12 @@ func DiscoverCustomProvider(ctx context.Context, providerID, baseURL, apiKey str
 		return nil, fmt.Errorf("%s discovery response is missing data", providerID)
 	}
 	var models []Model
+	known := map[string]Model{}
+	for _, m := range Known() {
+		if m.Provider == providerID {
+			known[m.ID] = m
+		}
+	}
 	seen := map[string]bool{}
 	for _, d := range page.Data {
 		id := strings.TrimSpace(d.ID)
@@ -97,6 +103,15 @@ func DiscoverCustomProvider(ctx context.Context, providerID, baseURL, apiKey str
 		}
 		seen[id] = true
 		contextWindow := customDiscoveryContextWindow
+		maxOutput := customDiscoveryMaxOutput
+		if old, ok := known[id]; ok {
+			if old.ContextWindow > 0 {
+				contextWindow = old.ContextWindow
+			}
+			if old.MaxOutput > 0 {
+				maxOutput = old.MaxOutput
+			}
+		}
 		for _, raw := range []json.RawMessage{d.MaxModelLen, d.ContextLength, d.ContextWindow} {
 			if n := discoveredTokenLimit(raw); n > 0 {
 				contextWindow = n
@@ -108,7 +123,7 @@ func DiscoverCustomProvider(ctx context.Context, providerID, baseURL, apiKey str
 			ID:            id,
 			DisplayName:   id,
 			ContextWindow: contextWindow,
-			MaxOutput:     min(customDiscoveryMaxOutput, contextWindow),
+			MaxOutput:     min(maxOutput, contextWindow),
 			BaseURL:       strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 			Source:        "live",
 		})

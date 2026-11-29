@@ -70,6 +70,7 @@ type Resolved struct {
 	// Bookkeeping for MergeExtensionTools. Captured at Resolve time
 	// so the system prompt can be rebuilt later without re-running
 	// resolve.
+	continuousCatalog     *continuousCatalog
 	credentialOptional    bool
 	openRouterServerTools bool
 	systemAppend          []string
@@ -373,6 +374,9 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		return Resolved{}, err
 	}
 	if !isKnownProvider(provName) {
+		if args.skipModelDiscovery {
+			return Resolved{}, fmt.Errorf("unknown provider %q", provName)
+		}
 		// Unknown provider (maybe removed or renamed). Fall back to
 		// the first provider that has credentials, or anthropic.
 		// Custom providers (from models.json) are already accepted
@@ -414,7 +418,7 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	if keylessCustom {
 		// Explicit keyless configuration takes precedence over CLI, env, and
 		// stored credentials. Never execute a stored API key command.
-	} else if args.inheritedCredential != "" {
+	} else if args.inheritedCredentialResolved || args.inheritedCredential != "" {
 		cred = args.inheritedCredential
 		method = args.inheritedAuthMethod
 		accountID = args.inheritedAccountID
@@ -495,11 +499,11 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 			model = defaultModelForProvider(provName)
 		}
 	}
-	if provName == provider.LMStudioProviderID && LMStudioConfigured() {
+	if !args.skipModelDiscovery && provName == provider.LMStudioProviderID && LMStudioConfigured() {
 		// Restore transient metadata when resuming a local model after restart.
 		_ = RefreshLMStudioModels(ctx)
 	}
-	if isDiscoverableCustomProvider(provName) {
+	if !args.skipModelDiscovery && isDiscoverableCustomProvider(provName) {
 		if _, err := provider.FindModel(provName, model); err != nil {
 			// Same restore for discovery-enabled custom providers. Skipped
 			// when the model is already known to avoid a probe per launch.
@@ -600,6 +604,12 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		// not define its own endpoint.
 		resolvedModel.BaseURL = cfg.BaseURL
 	}
+	if err != nil && args.skipModelDiscovery {
+		// Continuous startup discovers after resolving the connection. Keep
+		// explicit/saved IDs without repairing config or guessing capabilities.
+		resolvedModel = provider.Model{Provider: provName, ID: model, DisplayName: model}
+		err = nil
+	}
 	if err != nil {
 		// The model the user (or persisted config) asked for is no
 		// longer in the active catalogue — they probably removed it
@@ -672,7 +682,16 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	if args.BaseURL == "" && provName == "ollama" {
 		args.BaseURL = "http://localhost:11434"
 	}
-	if args.BaseURL == "" && provName == provider.LMStudioProviderID {
+	if args.BaseURL == "" && args.skipModelDiscovery && (provName == provider.LMStudioProviderID || provName == provider.LlamaCPPProviderID) {
+		// Credential resolution above already executed any selected key command.
+		// Read only endpoint configuration rather than executing it again.
+		var endpointErr error
+		args.BaseURL, endpointErr = continuousLocalBaseURL(provName)
+		if endpointErr != nil {
+			return Resolved{}, endpointErr
+		}
+	}
+	if args.BaseURL == "" && !args.skipModelDiscovery && provName == provider.LMStudioProviderID {
 		root, _, configErr := resolveLMStudioConfig(ctx, apiKeyCommandExecute)
 		if configErr != nil {
 			return Resolved{}, configErr
@@ -681,7 +700,7 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 			args.BaseURL = root + "/v1"
 		}
 	}
-	if args.BaseURL == "" && provName == provider.LlamaCPPProviderID {
+	if args.BaseURL == "" && !args.skipModelDiscovery && provName == provider.LlamaCPPProviderID {
 		managementURL, _, configErr := resolveLlamaCPPConfig(ctx, apiKeyCommandExecute)
 		if configErr != nil {
 			return Resolved{}, configErr

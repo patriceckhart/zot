@@ -60,6 +60,9 @@ func MergeCatalog(live []Model) []Model {
 			if l.DisplayName != "" {
 				s.DisplayName = l.DisplayName
 			}
+			if len(l.Input) > 0 {
+				s.Input = append([]string(nil), l.Input...)
+			}
 			staticIndex[k] = s
 		} else {
 			// New live id we'd never heard of. Best-effort defaults.

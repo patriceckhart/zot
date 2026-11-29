@@ -1042,12 +1042,14 @@ func EventRow(ev core.AgentEvent) (map[string]any, bool) {
 
 // HostModel is one catalog entry returned by model.list.
 type HostModel struct {
-	Provider      string `json:"provider,omitempty"`
-	ID            string `json:"id"`
-	DisplayName   string `json:"display_name,omitempty"`
-	ContextWindow int    `json:"context_window,omitempty"`
-	MaxOutput     int    `json:"max_output,omitempty"`
-	Reasoning     bool   `json:"reasoning"`
+	Provider       string   `json:"provider,omitempty"`
+	ID             string   `json:"id"`
+	DisplayName    string   `json:"display_name,omitempty"`
+	ContextWindow  int      `json:"context_window,omitempty"`
+	MaxOutput      int      `json:"max_output,omitempty"`
+	Reasoning      bool     `json:"reasoning"`
+	Input          []string `json:"input,omitempty"`
+	SupportsVision *bool    `json:"supports_vision,omitempty"`
 }
 
 // hostModels lists the active catalog models of one provider.
@@ -1057,7 +1059,7 @@ func hostModels(providerID string) []HostModel {
 		return out
 	}
 	for _, m := range provider.ModelsForProvider(providerID) {
-		out = append(out, HostModel{Provider: providerID, ID: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow, MaxOutput: m.MaxOutput, Reasoning: m.Reasoning})
+		out = append(out, HostModel{Provider: m.Provider, ID: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow, MaxOutput: m.MaxOutput, Reasoning: m.Reasoning, Input: append([]string(nil), m.Input...), SupportsVision: m.SupportsVision()})
 	}
 	return out
 }

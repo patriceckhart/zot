@@ -70,6 +70,11 @@ func DiscoverAnthropic(ctx context.Context, apiKey, baseURL string) ([]Model, er
 
 // DiscoverOpenAI lists model ids visible to key on api.openai.com.
 func DiscoverOpenAI(ctx context.Context, apiKey, baseURL string) ([]Model, error) {
+	return discoverOpenAIModels(ctx, "openai", apiKey, baseURL)
+}
+
+// Compatible catalogs need not use OpenAI's model families (e.g. Kimi).
+func discoverOpenAIModels(ctx context.Context, providerID, apiKey, baseURL string) ([]Model, error) {
 	if baseURL == "" {
 		baseURL = openaiDefaultBaseURL
 	}
@@ -101,11 +106,11 @@ func DiscoverOpenAI(ctx context.Context, apiKey, baseURL string) ([]Model, error
 	for _, d := range page.Data {
 		// Keep only chat-capable families. OpenAI's /v1/models returns
 		// everything including embeddings, TTS, DALL-E, etc.
-		if !looksLikeChatModel(d.ID) {
+		if d.ID == "" || (providerID == "openai" && !looksLikeChatModel(d.ID)) || strings.Contains(strings.ToLower(d.ID), "embed") {
 			continue
 		}
 		out = append(out, Model{
-			Provider:    "openai",
+			Provider:    providerID,
 			ID:          d.ID,
 			DisplayName: d.ID,
 			Source:      "live",
@@ -327,6 +332,9 @@ func DiscoverOpenRouter(ctx context.Context, baseURL string) ([]Model, error) {
 				MaxCompletionTokens *int `json:"max_completion_tokens"`
 			} `json:"top_provider"`
 			SupportedParameters []string `json:"supported_parameters"`
+			Architecture        struct {
+				InputModalities []string `json:"input_modalities"`
+			} `json:"architecture"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &page); err != nil {
@@ -352,6 +360,7 @@ func DiscoverOpenRouter(ctx context.Context, baseURL string) ([]Model, error) {
 		out = append(out, Model{
 			Provider:        "openrouter",
 			ID:              d.ID,
+			Input:           d.Architecture.InputModalities,
 			DisplayName:     display,
 			ContextWindow:   ctxWin,
 			MaxOutput:       maxOut,

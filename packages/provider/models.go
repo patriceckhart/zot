@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"maps"
+	"strings"
 	"sync"
 )
 
@@ -60,6 +61,22 @@ type Model struct {
 	// "live" (discovered via /v1/models), or "cache" (loaded from the
 	// on-disk cache). Informational.
 	Source string
+}
+
+// SupportsVision reports whether advertised input modalities include images.
+// A nil result means the model has no input capability metadata.
+func (m Model) SupportsVision() *bool {
+	if len(m.Input) == 0 {
+		return nil
+	}
+	vision := false
+	for _, input := range m.Input {
+		if strings.EqualFold(input, "image") {
+			vision = true
+			break
+		}
+	}
+	return &vision
 }
 
 // DefaultModel is used when the user does not specify one.
