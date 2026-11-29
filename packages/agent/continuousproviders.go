@@ -11,6 +11,9 @@ import (
 // continuousInference resolves only the selected provider's inference settings.
 // Host credentials and endpoint overrides never cross provider boundaries.
 func continuousInference(ctx context.Context, host Resolved, config continuous.AgentConfig) (Resolved, error) {
+	if host.continuousCatalog != nil {
+		return host.continuousCatalog.inference(ctx, host, config, false)
+	}
 	if err := ctx.Err(); err != nil {
 		return Resolved{}, err
 	}
@@ -44,11 +47,12 @@ func continuousInference(ctx context.Context, host Resolved, config continuous.A
 			return Resolved{}, fmt.Errorf("unknown model %q for provider %q", model, name)
 		}
 	}
-	args := Args{Provider: name, Model: model}
+	args := Args{Provider: name, Model: model, skipModelDiscovery: true}
 	if name == host.Provider {
 		args.BaseURL = host.BaseURL
 		args.InsecureTLS = host.InsecureTLS
 		args.inheritedCredential = host.Credential
+		args.inheritedCredentialResolved = host.HasCredential()
 		args.inheritedAuthMethod = host.AuthMethod
 		args.inheritedAccountID = host.AccountID
 	}
@@ -73,7 +77,7 @@ func continuousAvailableModels(ctx context.Context, host Resolved) ([]continuous
 	models := []continuous.HostModel{}
 	for _, model := range catalog {
 		if available[model.Provider] {
-			models = append(models, continuous.HostModel{Provider: model.Provider, ID: model.ID, DisplayName: model.DisplayName, ContextWindow: model.ContextWindow, MaxOutput: model.MaxOutput, Reasoning: model.Reasoning})
+			models = append(models, continuous.HostModel{Provider: model.Provider, ID: model.ID, DisplayName: model.DisplayName, ContextWindow: model.ContextWindow, MaxOutput: model.MaxOutput, Reasoning: model.Reasoning, Input: append([]string(nil), model.Input...), SupportsVision: model.SupportsVision()})
 		}
 	}
 	return models, ctx.Err()

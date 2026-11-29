@@ -179,11 +179,19 @@ func refreshCopilotModelAvailability() {
 		provider.SetModelAvailability("github-copilot", nil)
 		return
 	}
-	ids, err := provider.DiscoverCopilotAvailableModels(ctx, cred)
+	_ = refreshCopilotModels(ctx, cred)
+}
+
+// refreshCopilotModels keeps account-specific capabilities in memory only.
+// Use the already resolved credential when starting a continuous host, rather
+// than executing a credential command a second time just to list models.
+func refreshCopilotModels(ctx context.Context, credential string) error {
+	models, err := provider.DiscoverCopilotModels(ctx, credential)
 	if err != nil {
-		return // Keep the previous snapshot, or the catalog on first-load failure.
+		return err // Keep the previous snapshot, or the catalog on first-load failure.
 	}
-	provider.SetModelAvailability("github-copilot", ids)
+	installContinuousModels("github-copilot", models)
+	return nil
 }
 
 // RefreshLlamaCPPModels adds the router's currently loaded models to the

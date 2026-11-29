@@ -29,6 +29,10 @@ type fakeChatServer struct {
 }
 
 func (f *fakeChatServer) handler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.URL.Path == "/v1/models" {
+		http.Error(w, "model listing unsupported by this fixture", http.StatusNotFound)
+		return
+	}
 	var body map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	f.mu.Lock()

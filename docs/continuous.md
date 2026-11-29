@@ -102,6 +102,31 @@ The browser model picker can list usable models across providers. Clients check
 provider switch does not load different extensions or alter host filesystem
 permissions. SDK hosts still control routing through `Engine.Build`.
 
+`model.list` includes advertised `input` modalities and tri-state
+`supports_vision`: true for image input, false for known non-image input, and
+omitted when capabilities are unknown. Continuous hosts load cached and user
+model metadata before resolving their startup configuration. The selected
+provider's existing discovery adapter runs before opening the listener (up to
+20 seconds), using its already resolved credential. Selecting another provider
+through `conversation.configure` refreshes that connection before validating the
+model ID, based on the provider saved for that conversation. First-use builds
+(including recovered conversations) also discover that provider. Subsequent
+builds, same-provider model changes, and `model.list`
+do not probe the network. Provider selections reuse host-lifetime credentials,
+so discovery does not rerun stored API key commands or query every configured
+provider. Engine reloads retain these connections; restart the host to pick up
+changed credentials or endpoints.
+
+Unsupported discovery/authentication combinations (including subscription
+OpenAI/Anthropic/Google routes, Bedrock and local model managers) retain existing
+metadata. Discovery failure logs a generic warning and keeps the previous
+snapshot. A missing catalogue entry does not prevent builds for the selected
+startup model. Cancellation interrupts discovery. ID-only responses preserve
+known metadata and leave new models' input capabilities unknown. Explicit user model
+entries take precedence. OpenRouter's advertised input modalities and Copilot's
+nullable vision capability are supported. Discoveries remain in memory, never
+in the shared model cache; no vision support is guessed from model names.
+
 The attached TUI leaves automatic compaction and context recovery to the host.
 Local `/compact` is unavailable while attached, use the host protocol's
 `conversation.compact` method for manual compaction. Extension slash commands

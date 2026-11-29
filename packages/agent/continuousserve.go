@@ -279,10 +279,23 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 	if err != nil {
 		return err
 	}
-	r, err := Resolve(hostArgs, true)
+	// Continuous commands bypass the ordinary CLI catalog initialization.
+	// Load overrides before resolving the host, then finish account-scoped
+	// capability discovery before publishing the first model.list response.
+	// Loading metadata must not repair a saved selection before its provider
+	// has had a chance to advertise newly available IDs.
+	LoadCachedModels()
+	LoadUserModels()
+	registerCustomAPIKeyProviders()
+	hostArgs.skipModelDiscovery = true
+	r, err := resolve(ctx, hostArgs, true, false)
 	if err != nil {
 		return err
 	}
+	if err := prepareContinuousModelCapabilities(ctx, r, os.Stderr); err != nil {
+		return err
+	}
+	r.continuousCatalog = newContinuousCatalog(r, os.Stderr)
 	var tokens map[string]continuous.Role
 	if opts.tokenFile != "" {
 		if tokens, err = loadTokens(opts.tokenFile); err != nil {
@@ -352,7 +365,7 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		}
 		// Extension processes belong to the host, not to the client that
 		// requested the reload. Disconnecting that client must not kill them.
-		next, stop, err := loadContinuousEngine(ctx, hostArgs, rt, service)
+		next, stop, err := loadContinuousEngineForHost(ctx, hostArgs, r, rt, service)
 		if err != nil {
 			return nil, err
 		}
@@ -397,9 +410,8 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		AvailableModels: func(ctx context.Context) ([]continuous.HostModel, error) {
 			return continuousAvailableModels(ctx, r)
 		},
-		ValidateConfig: func(ctx context.Context, config continuous.AgentConfig) error {
-			_, err := continuousInference(ctx, r, config)
-			return err
+		ValidateConfigChange: func(ctx context.Context, previous, proposed continuous.AgentConfig) error {
+			return r.continuousCatalog.validateConfigChange(ctx, r, previous, proposed)
 		}}
 	plan, err := rt.RecoveryPreview(ctx)
 	if err != nil {

@@ -102,6 +102,9 @@ type HostServer struct {
 	// ValidateConfig checks inference selections before configuration is stored.
 	// Nil leaves validation to the engine at execution time.
 	ValidateConfig func(context.Context, AgentConfig) error
+	// ValidateConfigChange checks the proposed config against the persisted
+	// config at the requested revision. It takes precedence over ValidateConfig.
+	ValidateConfigChange func(context.Context, AgentConfig, AgentConfig) error
 	// MaxWatches bounds concurrent watches per connection. Zero means 16.
 	MaxWatches int
 	// MaxQueue bounds unclaimed submissions per conversation admitted through
@@ -521,6 +524,9 @@ func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
 		}
 		if err := params(&p); err != nil {
 			return nil, err
+		}
+		if c.server.ValidateConfigChange != nil {
+			return r.configure(ctx, p.ID, p.ExpectedRevision, p.Config, c.server.ValidateConfigChange)
 		}
 		if c.server.ValidateConfig != nil {
 			if err := c.server.ValidateConfig(ctx, p.Config); err != nil {
@@ -1042,12 +1048,14 @@ func EventRow(ev core.AgentEvent) (map[string]any, bool) {
 
 // HostModel is one catalog entry returned by model.list.
 type HostModel struct {
-	Provider      string `json:"provider,omitempty"`
-	ID            string `json:"id"`
-	DisplayName   string `json:"display_name,omitempty"`
-	ContextWindow int    `json:"context_window,omitempty"`
-	MaxOutput     int    `json:"max_output,omitempty"`
-	Reasoning     bool   `json:"reasoning"`
+	Provider       string   `json:"provider,omitempty"`
+	ID             string   `json:"id"`
+	DisplayName    string   `json:"display_name,omitempty"`
+	ContextWindow  int      `json:"context_window,omitempty"`
+	MaxOutput      int      `json:"max_output,omitempty"`
+	Reasoning      bool     `json:"reasoning"`
+	Input          []string `json:"input,omitempty"`
+	SupportsVision *bool    `json:"supports_vision,omitempty"`
 }
 
 // hostModels lists the active catalog models of one provider.
@@ -1057,7 +1065,7 @@ func hostModels(providerID string) []HostModel {
 		return out
 	}
 	for _, m := range provider.ModelsForProvider(providerID) {
-		out = append(out, HostModel{Provider: providerID, ID: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow, MaxOutput: m.MaxOutput, Reasoning: m.Reasoning})
+		out = append(out, HostModel{Provider: m.Provider, ID: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow, MaxOutput: m.MaxOutput, Reasoning: m.Reasoning, Input: append([]string(nil), m.Input...), SupportsVision: m.SupportsVision()})
 	}
 	return out
 }

@@ -37,6 +37,10 @@ func TestSwarmReleaseEndToEnd(t *testing.T) {
 	started := make(chan string, 20)
 	hostRelease := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/models" {
+			fmt.Fprint(w, `{"data":[{"id":"gpt-4o-mini"}]}`)
+			return
+		}
 		if r.URL.Path != "/v1/chat/completions" {
 			t.Errorf("unexpected model endpoint: %s", r.URL.Path)
 			http.NotFound(w, r)

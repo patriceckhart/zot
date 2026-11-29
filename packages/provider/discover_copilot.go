@@ -11,6 +11,17 @@ import (
 // DiscoverCopilotAvailableModels lists the account's selectable tool-capable
 // models. It does not enable model policies or persist account-specific data.
 func DiscoverCopilotAvailableModels(ctx context.Context, pat string) ([]string, error) {
+	models, err := DiscoverCopilotModels(ctx, pat)
+	if err != nil {
+		return nil, err
+	}
+	return copilotModelIDs(models), nil
+}
+
+// DiscoverCopilotModels lists the account's selectable tool-capable models,
+// retaining curated routing, limits, and pricing with live input capabilities.
+// It does not enable model policies or persist account-specific data.
+func DiscoverCopilotModels(ctx context.Context, pat string) ([]Model, error) {
 	token, err := copilotCache.get(ctx, pat)
 	if err != nil {
 		return nil, err
@@ -40,10 +51,26 @@ func DiscoverCopilotAvailableModels(ctx context.Context, pat string) ([]string, 
 	}
 	// The fallback is deliberately restricted to the individual endpoint.
 	individual := baseURL == copilotDefaultBaseURL
-	return parseCopilotAvailableModels(body, individual)
+	return parseCopilotModels(body, individual)
 }
 
 func parseCopilotAvailableModels(body []byte, allowPolicyFallback bool) ([]string, error) {
+	models, err := parseCopilotModels(body, allowPolicyFallback)
+	if err != nil {
+		return nil, err
+	}
+	return copilotModelIDs(models), nil
+}
+
+func copilotModelIDs(models []Model) []string {
+	ids := make([]string, 0, len(models))
+	for _, m := range models {
+		ids = append(ids, m.ID)
+	}
+	return ids
+}
+
+func parseCopilotModels(body []byte, allowPolicyFallback bool) ([]Model, error) {
 	var catalog struct {
 		Data []struct {
 			ID     string `json:"id"`
@@ -54,6 +81,7 @@ func parseCopilotAvailableModels(body []byte, allowPolicyFallback bool) ([]strin
 			Capabilities struct {
 				Supports struct {
 					ToolCalls *bool `json:"tool_calls"`
+					Vision    *bool `json:"vision"`
 				} `json:"supports"`
 			} `json:"capabilities"`
 		} `json:"data"`
@@ -61,19 +89,42 @@ func parseCopilotAvailableModels(body []byte, allowPolicyFallback bool) ([]strin
 	if err := json.Unmarshal(body, &catalog); err != nil || catalog.Data == nil {
 		return nil, fmt.Errorf("copilot model discovery: invalid models response")
 	}
-	picker := make([]string, 0)
-	enabled := make([]string, 0)
+	// Use the static catalog, not an earlier account-specific discovery snapshot.
+	curated := make(map[string]Model)
+	for _, m := range Catalog {
+		if m.Provider == "github-copilot" {
+			if _, exists := curated[m.ID]; !exists {
+				curated[m.ID] = m
+			}
+		}
+	}
+	picker := make([]Model, 0)
+	enabled := make([]Model, 0)
 	seen := make(map[string]bool)
 	for _, m := range catalog.Data {
 		if m.ID == "" || seen[m.ID] || (m.Capabilities.Supports.ToolCalls != nil && !*m.Capabilities.Supports.ToolCalls) {
 			continue
 		}
 		seen[m.ID] = true
+		model, ok := curated[m.ID]
+		if !ok {
+			model = Model{Provider: "github-copilot", ID: m.ID, DisplayName: m.ID}
+		}
+		model.Source = "live"
+		model.Speculative = false
+		// Missing or null vision is unknown, not a negative capability claim.
+		model.Input = nil
+		if vision := m.Capabilities.Supports.Vision; vision != nil {
+			model.Input = []string{"text"}
+			if *vision {
+				model.Input = append(model.Input, "image")
+			}
+		}
 		if m.Picker && m.Policy.State != "disabled" {
-			picker = append(picker, m.ID)
+			picker = append(picker, model)
 		}
 		if m.Policy.State == "enabled" {
-			enabled = append(enabled, m.ID)
+			enabled = append(enabled, model)
 		}
 	}
 	if len(picker) == 0 && allowPolicyFallback {

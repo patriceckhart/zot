@@ -19,10 +19,29 @@ import (
 // loadContinuousEngine stages and validates a fresh generation. It never
 // reloads an existing manager, so a failed load leaves older engines intact.
 func loadContinuousEngine(ctx context.Context, args Args, rt *continuous.Runtime, service func() *continuous.Service) (continuous.Engine, func(), error) {
-	r, err := Resolve(args, true)
+	r, err := resolve(ctx, args, true, false)
 	if err != nil {
 		return nil, nil, err
 	}
+	return loadResolvedContinuousEngine(ctx, args, r, rt, service)
+}
+
+// Reload tools/extensions without re-resolving the host connection's key command
+// or losing the catalogue shared by validation, compaction and engine builds.
+func loadContinuousEngineForHost(ctx context.Context, args Args, host Resolved, rt *continuous.Runtime, service func() *continuous.Service) (continuous.Engine, func(), error) {
+	args.Provider, args.Model = host.Provider, host.Model
+	args.BaseURL, args.InsecureTLS = host.BaseURL, host.InsecureTLS
+	args.inheritedCredential, args.inheritedAuthMethod, args.inheritedAccountID = host.Credential, host.AuthMethod, host.AccountID
+	args.inheritedCredentialResolved, args.skipModelDiscovery = true, true
+	r, err := resolve(ctx, args, true, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	r.continuousCatalog = host.continuousCatalog
+	return loadResolvedContinuousEngine(ctx, args, r, rt, service)
+}
+
+func loadResolvedContinuousEngine(ctx context.Context, args Args, r Resolved, rt *continuous.Runtime, service func() *continuous.Service) (continuous.Engine, func(), error) {
 	mgr, stop, errs := loadNonInteractiveExtensions(ctx, args, &r, "continuous")
 	if err := errors.Join(errs...); err != nil {
 		stop()
