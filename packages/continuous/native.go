@@ -1139,6 +1139,18 @@ func (x *NativeExecutor) collect(ctx context.Context, tc TaskContext) (Next, err
 		return Next{}, err
 	}
 	waited := tc.Waited
+	if len(waited) == 0 && len(cp.Calls) != 0 {
+		// A reservation clears WaitOn before collect runs. If interrupted,
+		// recover the tool outcomes from the generation checkpoint on replay.
+		waited = make([]Task, 0, len(cp.Calls))
+		for _, ref := range cp.Calls {
+			task, _, err := read[Task](tc.Snapshot, taskKey(ref.Task))
+			if err != nil {
+				return Next{}, err
+			}
+			waited = append(waited, task)
+		}
+	}
 	c, err := conversation(tc.Snapshot, tc.Task.ConversationID)
 	if err != nil {
 		return Next{}, err

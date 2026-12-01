@@ -251,9 +251,29 @@ func TestQueuedInputWaitsForApprovalButAbortCanSettle(t *testing.T) {
 	}
 }
 
+type cancelCollectStore struct {
+	storage.Store
+	cancel context.CancelFunc
+}
+
+func (s *cancelCollectStore) Commit(ctx context.Context, m storage.Mutation) (storage.Commit, error) {
+	commit, err := s.Store.Commit(ctx, m)
+	if err == nil && m.Actor == "task.reserve" {
+		for _, op := range m.Operations {
+			var task Task
+			if json.Unmarshal(op.Value, &task) == nil && task.Kind == TaskKindGeneration && task.Phase == "collect" {
+				s.cancel()
+			}
+		}
+	}
+	return commit, err
+}
+
 func TestHandoffResultAndContinuationCommitTogether(t *testing.T) {
 	ctx := context.Background()
-	h := newHarness(t, newMemoryStore(), []scriptStep{
+	stepCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	h := newHarness(t, &cancelCollectStore{Store: newMemoryStore(), cancel: cancel}, []scriptStep{
 		{calls: []provider.ToolCallBlock{call("c1", "handoff", `{"note":"state","continue":"finish"}`), call("c2", "effect", `{}`)}},
 		{text: "continued"},
 	}, HandoffTool{}, &effectTool{name: "effect"})
@@ -262,13 +282,7 @@ func TestHandoffResultAndContinuationCommitTogether(t *testing.T) {
 	if _, err := h.r.Submit(ctx, c.ID, "actor", "", "go"); err != nil {
 		t.Fatal(err)
 	}
-	stepCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	h.svc.opts.Sink = func(ev core.AgentEvent) {
-		if e, ok := ev.(core.EvToolResult); ok && e.Name == "handoff" {
-			cancel()
-		}
-	}
+	// Interrupt after the collect reservation, which clears the stored wait list.
 	if _, _, err := h.svc.Step(stepCtx, c.ID); !errors.Is(err, context.Canceled) {
 		t.Fatalf("interrupted step: %v", err)
 	}
@@ -290,7 +304,6 @@ func TestHandoffResultAndContinuationCommitTogether(t *testing.T) {
 	if !found {
 		t.Fatal("handoff result missing")
 	}
-	h.svc.opts.Sink = func(core.AgentEvent) {}
 	if _, _, err := h.svc.Step(ctx, c.ID); err != nil {
 		t.Fatal(err)
 	}
