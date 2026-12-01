@@ -99,14 +99,16 @@ func TestTaskRetryPolicyPersistsDeadline(t *testing.T) {
 	}
 }
 
-// runUntilIdle ticks until no invocation is in flight and no task is due.
+// runUntilIdle ticks until no invocation, queued result, or due task remains.
 func runUntilIdle(ctx context.Context, s *TaskScheduler) error {
 	for {
 		n, wake, err := s.Tick(ctx)
 		if err != nil {
 			return err
 		}
-		if n == 0 && s.InFlight() == 0 {
+		// A handler can finish after Tick drains results but before this check.
+		// Its queued result still needs a tick to discover newly runnable work.
+		if n == 0 && s.idle() {
 			if wake.IsZero() || s.now().Before(wake) {
 				return nil
 			}
