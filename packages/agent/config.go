@@ -635,11 +635,12 @@ func resolveCredentialFull(ctx context.Context, provider, explicit string, comma
 			return v, "apikey", "", nil
 		}
 	}
-	// Generic env var fallback for custom providers: normalize the
-	// provider id to a shell-friendly env var name (hyphens to
-	// underscores) and check {NAME}_API_KEY before auth.json.
-	if v := os.Getenv(normalizeCustomProviderEnvVar(provider) + "_API_KEY"); v != "" {
-		return v, "apikey", "", nil
+	if primary, shared := providerpkg.QwenTokenPlanEnvKeys(provider); primary != "" {
+		if key := firstNonEmpty(os.Getenv(primary), os.Getenv(shared)); key != "" {
+			return key, "apikey", "", nil
+		}
+	} else if key := os.Getenv(normalizeCustomProviderEnvVar(provider) + "_API_KEY"); key != "" {
+		return key, "apikey", "", nil
 	}
 	c, err := AuthStoreFor().Load()
 	if err != nil {

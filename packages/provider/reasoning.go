@@ -44,6 +44,12 @@ func defaultReasoningLevels(model Model) []string {
 	}
 
 	id := strings.ToLower(model.ID)
+	if _, ok := qwenTokenPlans[model.Provider]; ok {
+		if levels := qwenTokenPlanEfforts(id); len(levels) != 0 {
+			return levels
+		}
+		return []string{"", "high"}
+	}
 	// Opus 5.5 and Sonnet 5.5 always use adaptive thinking, including at
 	// their lowest effort.
 	if alwaysOnAdaptiveThinking(id) || miniMaxFlash(model) {

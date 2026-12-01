@@ -27,6 +27,14 @@ func ProviderLabel(id string) string {
 		return "Moonshot AI"
 	case "moonshotai-cn":
 		return "Moonshot AI CN"
+	case QwenTokenPlanID:
+		return "Qwen Token Plan Team"
+	case QwenTokenPlanCNID:
+		return "Qwen Token Plan Team CN"
+	case QwenTokenPlanIndividualID:
+		return "Qwen Token Plan Individual"
+	case QwenTokenPlanIndividualCNID:
+		return "Qwen Token Plan Individual CN"
 	case "groq":
 		return "Groq"
 	case "xai":

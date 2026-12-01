@@ -198,6 +198,8 @@ func defaultModelForProvider(prov string) string {
 		return ""
 	case "moonshotai", "moonshotai-cn":
 		return "kimi-k2.6"
+	case provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID:
+		return provider.QwenTokenPlanDefaultModel
 	case "cerebras":
 		return "qwen-3-235b-a22b-instruct-2507"
 	case "groq":
@@ -264,7 +266,7 @@ func defaultModelForProvider(prov string) string {
 // preferred one has no credentials.
 var knownProviders = []string{
 	"anthropic", "openai", "openai-codex", "openai-responses", "kimi", "deepseek", "google", "ollama", provider.LlamaCPPProviderID, provider.LMStudioProviderID,
-	"moonshotai", "moonshotai-cn",
+	"moonshotai", "moonshotai-cn", provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID,
 	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm",
 	"mistral", "zai",
 	"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
@@ -469,6 +471,11 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		// fail before the user can choose a model.
 		for _, other := range knownProviders {
 			if other == provName || other == "ollama" || other == provider.LlamaCPPProviderID || other == provider.LMStudioProviderID {
+				continue
+			}
+			// An endpoint override alone does not opt in to forwarding a Qwen key.
+			qwenKey, _ := provider.QwenTokenPlanEnvKeys(other)
+			if args.BaseURL != "" && qwenKey != "" {
 				continue
 			}
 			if !CredentialAvailable(other) {
@@ -1052,6 +1059,8 @@ func (r Resolved) NewClient() provider.Client {
 		return wrap(provider.NewMoonshot(r.Credential, r.BaseURL))
 	case "moonshotai-cn":
 		return wrap(provider.NewMoonshotCN(r.Credential, r.BaseURL))
+	case provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID:
+		return wrap(provider.NewQwenTokenPlan(r.Provider, r.Credential, r.BaseURL))
 	case "deepseek":
 		return wrap(provider.NewDeepSeek(r.Credential, r.BaseURL))
 	case "openai":
@@ -1417,8 +1426,8 @@ func kimiCodeHeaders() map[string]string {
 	}
 }
 
-func envVarName(provider string) string {
-	switch provider {
+func envVarName(providerID string) string {
+	switch providerID {
 	case "openai", "openai-codex", "openai-responses":
 		return "OPENAI"
 	case "kimi":
@@ -1433,6 +1442,9 @@ func envVarName(provider string) string {
 		return "LLAMA"
 	case "moonshotai", "moonshotai-cn":
 		return "MOONSHOT"
+	case provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID:
+		key, _ := provider.QwenTokenPlanEnvKeys(providerID)
+		return strings.TrimSuffix(key, "_API_KEY")
 	case "groq":
 		return "GROQ"
 	case "xai":

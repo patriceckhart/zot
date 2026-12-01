@@ -217,6 +217,7 @@ type oaiRequest struct {
 	MaxTokens        *int              `json:"max_tokens,omitempty"`
 	MaxCompletionTok *int              `json:"max_completion_tokens,omitempty"`
 	ReasoningEffort  string            `json:"reasoning_effort,omitempty"`
+	EnableThinking   *bool             `json:"enable_thinking,omitempty"`
 	Thinking         *anthThinking     `json:"thinking,omitempty"`
 	SessionID        string            `json:"session_id,omitempty"`
 	MaxToolCalls     int               `json:"max_tool_calls,omitempty"`
@@ -312,7 +313,18 @@ func (c *openaiClient) buildRequest(req Request) (*oaiRequest, error) {
 			maxTok = clamped
 		}
 	}
-	if m.Reasoning {
+	if _, ok := qwenTokenPlans[c.Name()]; ok {
+		if m.Reasoning {
+			enabled := reasoning != ""
+			out.EnableThinking = &enabled
+			if enabled && len(qwenTokenPlanEfforts(m.ID)) > 0 {
+				out.ReasoningEffort = reasoning
+			}
+		}
+		if maxTok > 0 {
+			out.MaxTokens = &maxTok
+		}
+	} else if m.Reasoning {
 		if maxTok > 0 {
 			out.MaxCompletionTok = &maxTok
 		}

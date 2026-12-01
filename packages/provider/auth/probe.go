@@ -230,6 +230,9 @@ func probeAPIKey(ctx context.Context, provider, key string, c *http.Client) erro
 			return err
 		}
 		req.Header.Set("authorization", "Bearer "+key)
+	case "qwen-token-plan", "qwen-token-plan-cn", "qwen-token-plan-individual", "qwen-token-plan-individual-cn":
+		// Validate by making a model request, not by assuming /models is available.
+		return nil
 	case "azure-openai-responses":
 		return nil
 	case "amazon-bedrock":
