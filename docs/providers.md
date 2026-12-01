@@ -25,6 +25,8 @@ Use `/login` in interactive mode. Type in either provider picker to filter the l
 - `api key`: accepts a key directly in a masked terminal input, validates it where supported, and saves it in `$ZOT_HOME/auth.json`. No browser or local web server is required.
 - `subscription`: stores OAuth credentials for subscription-backed providers.
 
+If no agent is active and no provider, model, or connection override was specified, a successful `/login` to a custom provider starts an agent with that provider's default model. Logging in does not switch the model in an active session.
+
 Use `/logout` to choose stored credentials to remove, or `/logout <provider>` to remove a specific provider's credentials. This also works for custom providers removed from `models.json`. Use `/logout all` to remove all stored provider credentials, including custom providers.
 
 Some providers need more than a single pasted key. For those providers,

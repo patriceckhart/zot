@@ -785,6 +785,22 @@ func reloadResourcesAfterStartupPre(ctx context.Context, args Args, extMgr *exte
 
 // ---- interactive mode: opens the TUI even without credentials ----
 
+// resolveInteractiveLogin uses the freshly authenticated custom provider only
+// when there is no explicit route to preserve. Regular Resolve callers are unchanged.
+func resolveInteractiveLogin(args Args, loggedInProvider string) (Resolved, error) {
+	if _, ok := provider.CustomProviders()[loggedInProvider]; ok && !isBuiltinProvider(loggedInProvider) &&
+		args.Provider == "" && args.Model == "" && args.BaseURL == "" && args.APIKey == "" {
+		cfg, err := LoadConfig()
+		if err != nil {
+			return Resolved{}, err
+		}
+		if cfg.Provider == "" && cfg.Model == "" {
+			args.Provider = loggedInProvider
+		}
+	}
+	return Resolve(args, true)
+}
+
 func runInteractive(ctx context.Context, args Args, version string) error {
 	// Resolve WITHOUT requiring credentials.
 	r, err := Resolve(args, false)
@@ -1010,8 +1026,7 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 		return a
 	}
 
-	buildAgent := func() (*core.Agent, string, string, error) {
-		resolved, err := Resolve(args, true)
+	buildAgentFrom := func(resolved Resolved, err error) (*core.Agent, string, string, error) {
 		if err != nil {
 			return nil, "", "", err
 		}
@@ -1019,6 +1034,10 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 		resolved.MergeExtensionTools(extToolAdapter)
 		injectSwarmSpawn(resolved.ToolRegistry)
 		return wireAgentExt(resolved), resolved.Provider, resolved.Model, nil
+	}
+
+	buildAgent := func() (*core.Agent, string, string, error) {
+		return buildAgentFrom(Resolve(args, true))
 	}
 
 	// Rebuild agent with an explicit provider/model override.
@@ -1178,6 +1197,12 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 	baseBuildAgent := buildAgent
 	buildAgent = func() (*core.Agent, string, string, error) {
 		a, p, m, err := baseBuildAgent()
+		a = wireAgentPersist(a)
+		bindLiveAgentSession(a)
+		return a, p, m, err
+	}
+	buildAgentAfterLogin := func(loggedInProvider string) (*core.Agent, string, string, error) {
+		a, p, m, err := buildAgentFrom(resolveInteractiveLogin(args, loggedInProvider))
 		a = wireAgentPersist(a)
 		bindLiveAgentSession(a)
 		return a, p, m, err
@@ -1620,6 +1645,7 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 		RefreshCustomProviderModels: RefreshCustomProviderModels,
 		CustomDiscoveryConfigured:   CustomDiscoveryConfigured,
 		BuildAgent:                  buildAgent,
+		BuildAgentAfterLogin:        buildAgentAfterLogin,
 		SetKimiCLIFallbackDisabled:  SetKimiCLIFallbackDisabled,
 		BuildAgentFor:               buildAgentFor,
 		BuildAgentForRescue:         buildAgentForRescue,

@@ -220,6 +220,9 @@ type InteractiveConfig struct {
 	// the concrete provider/model in use.
 	BuildAgent func() (*core.Agent, string, string, error)
 
+	// BuildAgentAfterLogin initializes an empty session using the login provider.
+	BuildAgentAfterLogin func(loggedInProvider string) (*core.Agent, string, string, error)
+
 	// SetKimiCLIFallbackDisabled controls whether zot may fall back to
 	// the official Kimi Code CLI token when zot has no stored Kimi token.
 	SetKimiCLIFallbackDisabled func(disabled bool) error
@@ -6058,6 +6061,10 @@ func (i *Interactive) handleAuthEvent(ev auth.Event) {
 		if current != nil && i.cfg.BuildAgentFor != nil {
 			build = func() (*core.Agent, string, string, error) {
 				return i.cfg.BuildAgentFor(currentProvider, currentModel)
+			}
+		} else if current == nil && i.cfg.BuildAgentAfterLogin != nil {
+			build = func() (*core.Agent, string, string, error) {
+				return i.cfg.BuildAgentAfterLogin(ev.Provider)
 			}
 		}
 		ag, prov, model, err := build()

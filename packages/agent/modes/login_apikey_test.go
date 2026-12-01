@@ -24,8 +24,15 @@ func TestAPIKeyLoginCompletesThroughAuthEvents(t *testing.T) {
 	i := NewInteractive(InteractiveConfig{
 		AuthManager: manager,
 		BuildAgent: func() (*core.Agent, string, string, error) {
+			t.Fatal("initial login must use the provider from the auth event")
+			return nil, "", "", nil
+		},
+		BuildAgentAfterLogin: func(p string) (*core.Agent, string, string, error) {
+			if p != "test-terminal-login" {
+				t.Fatalf("login provider = %q", p)
+			}
 			built = true
-			return nil, "test-terminal-login", "test-model", nil
+			return core.NewAgent(nil, "test-model", "", nil), p, "test-model", nil
 		},
 	})
 	i.dialog.Open(t.TempDir())

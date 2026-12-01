@@ -9,9 +9,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/patriceckhart/zot/packages/agent/tools"
 	"github.com/patriceckhart/zot/packages/provider"
+	"github.com/patriceckhart/zot/packages/provider/auth"
 )
 
 func TestReadAgentsContextLoadsGlobalAndAncestors(t *testing.T) {
@@ -485,6 +487,94 @@ func TestResolveLlamaCPPUsesStoredLogin(t *testing.T) {
 	}
 	if r.BaseURL != "http://localhost:9090/v1" || r.Credential != "stored-key" {
 		t.Fatalf("resolved = base %q credential %q", r.BaseURL, r.Credential)
+	}
+}
+
+func TestInteractiveLoginUsesLoggedInCustomProvider(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ZOT_HOME", home)
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasSuffix(name, "_API_KEY") || strings.HasPrefix(name, "AWS_") {
+			t.Setenv(name, "")
+		}
+	}
+	for _, name := range []string{"ANTHROPIC_OAUTH_TOKEN", "HF_TOKEN", "COPILOT_GITHUB_TOKEN", "GITHUB_COPILOT_TOKEN", "GOOGLE_APPLICATION_CREDENTIALS"} {
+		t.Setenv(name, "")
+	}
+	if err := SetKimiCLIFallbackDisabled(true); err != nil {
+		t.Fatal(err)
+	}
+	requests := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case requests <- r.URL.Path + " " + r.Header.Get("Authorization"):
+		default:
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	t.Cleanup(srv.Close)
+	path := filepath.Join(home, "models.json")
+	if err := os.WriteFile(path, []byte(`{"providers":{"custom-login":{"api":"openai","baseUrl":"`+srv.URL+`/v1","models":[{"id":"custom-model"}]}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	emptyPath := filepath.Join(home, "empty-models.json")
+	if err := os.WriteFile(emptyPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider.SetLiveModels(nil)
+	provider.SetUserModels(provider.LoadUserModels(path))
+	t.Cleanup(func() {
+		provider.SetLiveModels(nil)
+		provider.LoadUserModels(emptyPath)
+	})
+	auth.SetExtraAPIKeyProviders([]string{"custom-login"})
+	t.Cleanup(func() { auth.SetExtraAPIKeyProviders(nil) })
+	manager := auth.NewManager(AuthStoreFor())
+	t.Cleanup(manager.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := manager.LoginAPIKey(ctx, "custom-login", "synthetic-key"); err != nil {
+		t.Fatal(err)
+	}
+	var event auth.Event
+	select {
+	case event = <-manager.Events():
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if event.Kind != "success" {
+		t.Fatalf("login event kind = %s", event.Kind)
+	}
+	r, err := resolveInteractiveLogin(Args{}, event.Provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Provider != "custom-login" || r.Model != "custom-model" || r.Credential != "synthetic-key" {
+		t.Fatalf("expected the logged-in custom provider and model, got %s/%s", r.Provider, r.Model)
+	}
+	events, err := r.NewClient().Stream(ctx, provider.Request{
+		Model: r.Model, Messages: []provider.Message{{Role: provider.RoleUser, Content: []provider.Content{provider.TextBlock{Text: "hello"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range events {
+	}
+	select {
+	case got := <-requests:
+		if got != "/v1/chat/completions Bearer synthetic-key" {
+			t.Fatal("mock endpoint did not receive the expected request and credential")
+		}
+	case <-ctx.Done():
+		t.Fatal("mock endpoint did not receive a request")
+	}
+	if _, err := Resolve(Args{}, true); err == nil || !strings.Contains(err.Error(), "no credential for anthropic") {
+		t.Fatalf("regular resolution must not route to the custom provider, got %v", err)
+	}
+	if _, err := resolveInteractiveLogin(Args{Provider: "anthropic"}, event.Provider); err == nil || !strings.Contains(err.Error(), "no credential for anthropic") {
+		t.Fatalf("explicit provider must not fall back, got %v", err)
 	}
 }
 
