@@ -144,6 +144,9 @@ func TestBedrockModelSupportsCaching(t *testing.T) {
 		{"us.anthropic.claude-sonnet-4-5-20250929-v1:0", true},
 		{"eu.anthropic.claude-haiku-4-5-20251001-v1:0", true},
 		{"global.anthropic.claude-opus-4-5-20251101-v1:0", true},
+		// Amazon Ergo-1.0 is catalogued only under its geo-prefixed profiles
+		{"global.amazon.ergo-1.0", true},
+		{"us.amazon.ergo-1.0", true},
 		// Nova models have PriceCacheWrite==0 — they use automatic caching
 		{"amazon.nova-pro-v1:0", false},
 		{"amazon.nova-lite-v1:0", false},
@@ -675,6 +678,11 @@ func TestResolveBedrockInferenceProfileID(t *testing.T) {
 		// Opus 5 is available through its global inference profile only.
 		{"anthropic.claude-opus-5", "us-east-1", "global.anthropic.claude-opus-5"},
 		{"anthropic.claude-opus-5", "eu-central-1", "global.anthropic.claude-opus-5"},
+		// Amazon Ergo-1.0 is likewise exposed only through the global profile.
+		{"amazon.ergo-1.0", "us-east-1", "global.amazon.ergo-1.0"},
+		{"amazon.ergo-1.0", "eu-west-1", "global.amazon.ergo-1.0"},
+		{"global.amazon.ergo-1.0", "eu-west-1", "global.amazon.ergo-1.0"},
+		{"us.amazon.ergo-1.0", "eu-west-1", "us.amazon.ergo-1.0"},
 		// Other bare Anthropic foundation IDs get the region-matched prefix.
 		{"anthropic.claude-sonnet-4-5-20250929-v1:0", "us-east-1", "us.anthropic.claude-sonnet-4-5-20250929-v1:0"},
 		{"anthropic.claude-sonnet-4-5-20250929-v1:0", "eu-central-1", "eu.anthropic.claude-sonnet-4-5-20250929-v1:0"},
@@ -696,6 +704,41 @@ func TestResolveBedrockInferenceProfileID(t *testing.T) {
 	for _, c := range cases {
 		if got := resolveBedrockInferenceProfileID(c.model, c.region); got != c.want {
 			t.Errorf("resolveBedrockInferenceProfileID(%q, %q) = %q; want %q", c.model, c.region, got, c.want)
+		}
+	}
+}
+
+func TestAmazonErgoBedrockCatalog(t *testing.T) {
+	cases := []struct {
+		id                                   string
+		display                              string
+		input, output, cacheRead, cacheWrite float64
+	}{
+		{"global.amazon.ergo-1.0", "Amazon Ergo 1.0 (Global)", 1, 3, 0.03, 1.25},
+		{"us.amazon.ergo-1.0", "Amazon Ergo 1.0 (US)", 1.1, 3.3, 0.033, 1.375},
+	}
+	for _, c := range cases {
+		m, err := FindModel("amazon-bedrock", c.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m.DisplayName != c.display || m.ContextWindow != 1000000 || m.MaxOutput != 131072 || !m.Reasoning || m.AdaptiveThinking {
+			t.Fatalf("unexpected Bedrock Ergo model %s: %+v", c.id, m)
+		}
+		if m.PriceInput != c.input || m.PriceOutput != c.output || m.PriceCacheRead != c.cacheRead || m.PriceCacheWrite != c.cacheWrite {
+			t.Fatalf("unexpected Bedrock Ergo prices %s: %+v", c.id, m)
+		}
+	}
+	alias, err := FindModel("amazon-bedrock", "amazon.ergo-1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alias.ID != "global.amazon.ergo-1.0" {
+		t.Fatalf("bare Bedrock Ergo ID resolved to %q", alias.ID)
+	}
+	for _, m := range ModelsForProvider("amazon-bedrock") {
+		if m.ID == "amazon.ergo-1.0" {
+			t.Fatal("bare Bedrock Ergo ID must not be listed as a selectable profile")
 		}
 	}
 }

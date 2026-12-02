@@ -750,8 +750,10 @@ Some Bedrock models require regional inference-profile IDs for on-demand
 throughput, such as `us.` or `eu.` prefixed model IDs. zot rewrites known
 families automatically where possible. Claude Opus 5 uses
 `global.anthropic.claude-opus-5`; zot maps the bare foundation-model ID to that
-global profile and supports its adaptive reasoning levels. Explicit profile IDs
-and ARNs are left unchanged.
+global profile and supports its adaptive reasoning levels. Amazon Ergo-1.0 is
+available only through the `us.` and `global.` inference profiles (no in-region
+invocation); zot maps the bare `amazon.ergo-1.0` ID to `global.amazon.ergo-1.0`.
+Explicit profile IDs and ARNs are left unchanged.
 
 ### Google Vertex AI
 
