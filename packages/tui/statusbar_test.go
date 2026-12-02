@@ -57,6 +57,26 @@ func TestStatusBarNoCWD(t *testing.T) {
 	}
 }
 
+func TestStatusBarServiceTier(t *testing.T) {
+	for _, tc := range []struct {
+		tier provider.ServiceTier
+		tag  string
+	}{
+		{provider.ServiceTierAuto, ""},
+		{provider.ServiceTierPriority, " [fast]"},
+		{provider.ServiceTierUltrafast, " [ultrafast]"},
+	} {
+		lines := StatusBar(StatusBarParams{
+			Theme: Dark, Provider: "openai-codex", Model: "gpt-6.2-sol",
+			Reasoning: "xhigh", ServiceTier: tc.tier, Cols: 100,
+		})
+		want := "(openai-codex) gpt-6.2-sol" + tc.tag + "  reasoning: xhigh"
+		if len(lines) == 0 || !strings.Contains(stripANSI(lines[0]), want) {
+			t.Errorf("tier %q: want %q in first line, got %q", tc.tier, want, lines)
+		}
+	}
+}
+
 func TestStatusBarReasoningLevelBetweenModelAndStats(t *testing.T) {
 	lines := StatusBar(StatusBarParams{
 		Theme:     Dark,

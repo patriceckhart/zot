@@ -178,6 +178,7 @@ type codexRequest struct {
 	ParallelToolCalls bool                  `json:"parallel_tool_calls"`
 	Include           []string              `json:"include,omitempty"`
 	Reasoning         *codexReasoningConfig `json:"reasoning,omitempty"`
+	ServiceTier       ServiceTier           `json:"service_tier,omitempty"`
 	PromptCacheKey    string                `json:"prompt_cache_key,omitempty"`
 }
 
@@ -212,6 +213,9 @@ func (c *codexClient) buildRequest(req Request) (*codexRequest, error) {
 		Instructions:      req.System,
 		ParallelToolCalls: true,
 		Include:           []string{"reasoning.encrypted_content"},
+	}
+	if req.ServiceTier != ServiceTierAuto && SupportsFastMode(c.grammarProvider(), req.Model) {
+		body.ServiceTier = req.ServiceTier
 	}
 	if m.Reasoning {
 		effort := OpenAICodexReasoningEffort(reasoning, req.Model)

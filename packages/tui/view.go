@@ -2623,15 +2623,16 @@ func (v *View) renderCompactionBlock(m provider.Message, width int) []string {
 // StatusBarParams groups the many bits of state the status bar needs.
 // Grew from a flat argument list once we settled on the layout.
 type StatusBarParams struct {
-	Theme      Theme
-	Provider   string
-	Model      string
-	Reasoning  string // "" means thinking off
-	Busy       bool
-	BusyPrefix string // spinner + funny line when busy
-	CWD        string
-	Locked     bool // sandbox on?
-	NoYolo     bool // confirmation mode enabled?
+	Theme       Theme
+	Provider    string
+	Model       string
+	Reasoning   string // "" means thinking off
+	ServiceTier provider.ServiceTier
+	Busy        bool
+	BusyPrefix  string // spinner + funny line when busy
+	CWD         string
+	Locked      bool // sandbox on?
+	NoYolo      bool // confirmation mode enabled?
 
 	// Cumulative session usage and cost.
 	Usage provider.Usage
@@ -2749,6 +2750,12 @@ func StatusBar(p StatusBarParams) []string {
 	const pad = "  " // 2 spaces
 
 	left := fmt.Sprintf("(%s) %s", p.Provider, p.Model)
+	switch p.ServiceTier {
+	case provider.ServiceTierPriority:
+		left += " [fast]"
+	case provider.ServiceTierUltrafast:
+		left += " [ultrafast]"
+	}
 	reasoning := reasoningLevelLabel(p.Reasoning)
 	reasoningText := ""
 	if reasoning != "" {

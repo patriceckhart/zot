@@ -155,6 +155,7 @@ type Agent struct {
 	startBase, startSystem, startModel, startSession string
 
 	streamReasoning bool // request readable summaries independently of effort
+	serviceTier     provider.ServiceTier
 	mu              sync.Mutex
 	messages        []provider.Message
 	toolState       map[string]json.RawMessage
@@ -350,6 +351,20 @@ func (a *Agent) SetStreamReasoning(enabled bool) {
 	a.mu.Lock()
 	a.streamReasoning = enabled
 	a.mu.Unlock()
+}
+
+// SetServiceTier changes the tier requested by subsequent chat calls.
+func (a *Agent) SetServiceTier(tier provider.ServiceTier) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.serviceTier = tier
+}
+
+// ServiceTier returns the tier requested by subsequent chat calls.
+func (a *Agent) ServiceTier() provider.ServiceTier {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.serviceTier
 }
 
 // SetMessages replaces the transcript (used when resuming a session).
@@ -822,6 +837,7 @@ func (a *Agent) oneTurn(ctx context.Context, sink func(AgentEvent)) (provider.St
 			Tools:           a.Tools.Specs(),
 			Reasoning:       a.Reasoning,
 			StreamReasoning: a.streamReasoning,
+			ServiceTier:     a.serviceTier,
 			MaxTokens:       a.MaxTokens,
 			Temperature:     a.Temperature,
 			SessionID:       a.SessionID,

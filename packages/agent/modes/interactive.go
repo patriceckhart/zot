@@ -1640,11 +1640,16 @@ func (i *Interactive) redraw() {
 	if workingWithStatus {
 		statusBusyPrefix = busyPrefix
 	}
+	var serviceTier provider.ServiceTier
+	if i.agent != nil {
+		serviceTier = i.agent.ServiceTier()
+	}
 	statusLines := tui.StatusBar(tui.StatusBarParams{
 		Theme:               i.cfg.Theme,
 		Provider:            i.cfg.Provider,
 		Model:               i.cfg.Model,
 		Reasoning:           i.cfg.Reasoning,
+		ServiceTier:         serviceTier,
 		Busy:                i.busy,
 		BusyPrefix:          statusBusyPrefix,
 		CWD:                 i.cfg.CWD,
@@ -4957,6 +4962,9 @@ func (i *Interactive) runSlash(ctx context.Context, cmd string) (done bool) {
 		i.pendingRescueImages = nil
 		i.statusErr = ""
 		i.statusOK = "started new session"
+		if i.agent != nil {
+			i.agent.SetServiceTier(provider.ServiceTierAuto)
+		}
 		i.resetCompactionCountsLocked()
 		i.awaitingInitialUserMessage = false
 		i.helpBlock = nil
@@ -5081,6 +5089,8 @@ func (i *Interactive) runSlash(ctx context.Context, cmd string) (done bool) {
 		}
 	case "/reasoning":
 		i.openReasoningDialog()
+	case "/fast":
+		i.runFastCommand(parts[1:])
 	case "/settings":
 		i.openSettingsDialog()
 	case "/sessions":
@@ -5828,6 +5838,7 @@ func (i *Interactive) applySessionSelection(path string) {
 		i.extNotes = nil
 		i.view.InvalidateRenderCache()
 		if i.agent != nil {
+			i.agent.SetServiceTier(provider.ServiceTierAuto)
 			i.view.Messages = i.agent.Messages()
 			i.cumUsage = i.agent.Cost()
 			if last := i.agent.LastTurnUsage(); last.InputTokens > 0 || last.CacheReadTokens > 0 || last.CacheWriteTokens > 0 {
@@ -5967,6 +5978,9 @@ func (i *Interactive) swapModel(prov, model string, builder func(string, string)
 	// auth header / base URL can't carry over. Update the MaxOutput tokens to match the new model's configuration.
 	if !rescue && i.agent != nil && m.Provider == i.cfg.Provider {
 		i.mu.Lock()
+		if m.ID != i.cfg.Model {
+			i.agent.SetServiceTier(provider.ServiceTierAuto)
+		}
 		i.cfg.Model = m.ID
 		i.agent.Model = m.ID
 		i.agent.MaxTokens = m.MaxOutput

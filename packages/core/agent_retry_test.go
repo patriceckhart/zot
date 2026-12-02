@@ -234,6 +234,21 @@ func TestAgentPropagatesMaxTokens(t *testing.T) {
 	}
 }
 
+func TestAgentPropagatesServiceTier(t *testing.T) {
+	client := &captureClient{}
+	a := NewAgent(client, "fake-model", "system", Registry{})
+	a.Reasoning = "xhigh"
+	for _, tier := range []provider.ServiceTier{provider.ServiceTierPriority, provider.ServiceTierUltrafast, provider.ServiceTierAuto} {
+		a.SetServiceTier(tier)
+		if err := a.Prompt(context.Background(), "hello", nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := client.lastReq; got.ServiceTier != tier || got.Reasoning != "xhigh" {
+			t.Errorf("request tier = %q, reasoning = %q; want %q, xhigh", got.ServiceTier, got.Reasoning, tier)
+		}
+	}
+}
+
 func TestAgentPropagatesMaxToolCalls(t *testing.T) {
 	client := &captureClient{}
 	a := NewAgent(client, "fake-model", "system", Registry{})
