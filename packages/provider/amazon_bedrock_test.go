@@ -144,9 +144,11 @@ func TestBedrockModelSupportsCaching(t *testing.T) {
 		{"us.anthropic.claude-sonnet-4-5-20250929-v1:0", true},
 		{"eu.anthropic.claude-haiku-4-5-20251001-v1:0", true},
 		{"global.anthropic.claude-opus-4-5-20251101-v1:0", true},
-		// Amazon Ergo-1.0 is catalogued only under its geo-prefixed profiles
-		{"global.amazon.ergo-1.0", true},
-		{"us.amazon.ergo-1.0", true},
+		// Amazon Ergo-1.0 caches automatically and rejects cachePoint after
+		// toolResult blocks, so it must not get explicit markers.
+		{"global.amazon.ergo-1.0", false},
+		{"us.amazon.ergo-1.0", false},
+		{"amazon.ergo-1.0", false},
 		// Nova models have PriceCacheWrite==0 — they use automatic caching
 		{"amazon.nova-pro-v1:0", false},
 		{"amazon.nova-lite-v1:0", false},
@@ -302,6 +304,34 @@ func TestBedrockBuildRequestNoCachingNovaModel(t *testing.T) {
 	for _, block := range lastMsg.Content {
 		if _, ok := block["cachePoint"]; ok {
 			t.Errorf("Nova user message unexpectedly contains cachePoint: %v", block)
+		}
+	}
+}
+
+func TestBedrockBuildRequestNoCachingErgoToolTurn(t *testing.T) {
+	// Ergo rejects a cachePoint that follows a toolResult block with HTTP
+	// 400, which broke every request after the first tool call.
+	client := &bedrockClient{region: "us-east-1"}
+	for _, model := range []string{"amazon.ergo-1.0", "global.amazon.ergo-1.0", "us.amazon.ergo-1.0"} {
+		req, err := client.buildRequest(Request{
+			Model:  model,
+			System: "You are helpful.",
+			Messages: []Message{
+				{Role: RoleUser, Content: []Content{TextBlock{Text: "list files"}}},
+				{Role: RoleAssistant, Content: []Content{ToolCallBlock{ID: "t1", Name: "ls", Arguments: json.RawMessage(`{}`)}}},
+				{Role: RoleTool, Content: []Content{ToolResultBlock{CallID: "t1", Content: []Content{TextBlock{Text: "a.txt"}}}}},
+			},
+			Tools: []Tool{{Name: "ls", Schema: json.RawMessage(`{"type":"object"}`)}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "cachePoint") {
+			t.Errorf("%s request unexpectedly contains cachePoint: %s", model, b)
 		}
 	}
 }
