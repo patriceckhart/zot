@@ -769,8 +769,12 @@ func SetManagedModelsForProvider(providerID string, models []Model) {
 // against the merged catalog, including models hidden by account availability.
 // Existing sessions still need stable wire and pricing metadata after a refresh.
 func FindModel(provider, id string) (Model, error) {
+	lookupID := id
+	if provider == "amazon-bedrock" && id == "amazon.ergo-1.0" {
+		lookupID = resolveBedrockInferenceProfileID(id, "")
+	}
 	for _, m := range activeModels(false) {
-		if m.ID == id && (provider == "" || m.Provider == provider) {
+		if m.ID == lookupID && (provider == "" || m.Provider == provider) {
 			return m, nil
 		}
 	}

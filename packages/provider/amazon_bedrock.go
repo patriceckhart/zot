@@ -602,8 +602,8 @@ func resolveBedrockInferenceProfileID(modelID, region string) string {
 	if bedrockHasGeoPrefix(modelID) {
 		return modelID
 	}
-	// Opus 5 and Ergo-1.0 are only exposed through the global inference
-	// profile, so their bare IDs map there in every region.
+	// Opus 5 and Ergo-1.0 default to their global inference profiles.
+	// Ergo also has a US profile, which callers can select explicitly.
 	if modelID == "anthropic.claude-opus-5" || modelID == "amazon.ergo-1.0" {
 		return "global." + modelID
 	}

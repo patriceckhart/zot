@@ -729,8 +729,17 @@ func TestAmazonErgoBedrockCatalog(t *testing.T) {
 			t.Fatalf("unexpected Bedrock Ergo prices %s: %+v", c.id, m)
 		}
 	}
-	if _, err := FindModel("amazon-bedrock", "amazon.ergo-1.0"); err == nil {
-		t.Fatal("bare Bedrock Ergo ID must not be exposed in the catalog")
+	alias, err := FindModel("amazon-bedrock", "amazon.ergo-1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alias.ID != "global.amazon.ergo-1.0" {
+		t.Fatalf("bare Bedrock Ergo ID resolved to %q", alias.ID)
+	}
+	for _, m := range ModelsForProvider("amazon-bedrock") {
+		if m.ID == "amazon.ergo-1.0" {
+			t.Fatal("bare Bedrock Ergo ID must not be listed as a selectable profile")
+		}
 	}
 }
 
