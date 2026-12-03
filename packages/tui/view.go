@@ -2623,15 +2623,16 @@ func (v *View) renderCompactionBlock(m provider.Message, width int) []string {
 // StatusBarParams groups the many bits of state the status bar needs.
 // Grew from a flat argument list once we settled on the layout.
 type StatusBarParams struct {
-	Theme      Theme
-	Provider   string
-	Model      string
-	Reasoning  string // "" means thinking off
-	Busy       bool
-	BusyPrefix string // spinner + funny line when busy
-	CWD        string
-	Locked     bool // sandbox on?
-	NoYolo     bool // confirmation mode enabled?
+	Theme       Theme
+	Provider    string
+	Model       string
+	Reasoning   string // "" means thinking off
+	ServiceTier provider.ServiceTier
+	Busy        bool
+	BusyPrefix  string // spinner + funny line when busy
+	CWD         string
+	Locked      bool // sandbox on?
+	NoYolo      bool // confirmation mode enabled?
 
 	// Cumulative session usage and cost.
 	Usage provider.Usage
@@ -2704,13 +2705,12 @@ func StatusBar(p StatusBarParams) []string {
 		stats = append(stats, fmt.Sprintf("W%s", formatTokens(p.Usage.CacheWriteTokens)))
 	}
 
-	// Cost: always show the dollar value computed from token counts,
-	// even on subscription. Lets you see what the equivalent api cost
-	// would be (handy for gauging subscription value). Append "(sub)"
-	// only as a hint that no real money moved.
+	// Show the baseline token-cost estimate, not the provider's bill.
+	// The total can include earlier Fast requests even when Fast is off.
+	// Append "(sub)" to distinguish subscription usage.
 	var costStr string
 	if p.Usage.CostUSD > 0 || p.Subscription {
-		costStr = fmt.Sprintf("$%.3f", p.Usage.CostUSD)
+		costStr = fmt.Sprintf("base $%.3f", p.Usage.CostUSD)
 		if p.Subscription {
 			costStr += " (sub)"
 		}
@@ -2743,12 +2743,18 @@ func StatusBar(p StatusBarParams) []string {
 	}
 
 	// Layout uses exactly 2 spaces of horizontal padding everywhere:
-	//   2 spaces  (openai) gpt-5.4  $0.000 (sub) 0.0%/400k  ~/Sites/zot
+	//   2 spaces  (openai) gpt-5.4  base $0.000 (sub) 0.0%/400k  ~/Sites/zot
 	// matches the editor prompt's left inset so the bar lines up
 	// vertically with the conversation column.
 	const pad = "  " // 2 spaces
 
 	left := fmt.Sprintf("(%s) %s", p.Provider, p.Model)
+	switch p.ServiceTier {
+	case provider.ServiceTierPriority:
+		left += " [fast]"
+	case provider.ServiceTierUltrafast:
+		left += " [ultrafast]"
+	}
 	reasoning := reasoningLevelLabel(p.Reasoning)
 	reasoningText := ""
 	if reasoning != "" {

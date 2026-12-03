@@ -67,6 +67,52 @@ func TestCodexImageToolResultMirror(t *testing.T) {
 	}
 }
 
+func TestResponsesServiceTier(t *testing.T) {
+	preserveUserModelRegistries(t)
+	customProvidersMu.Lock()
+	customProviders["test-gateway"] = CustomProviderConfig{API: APIResponses}
+	customProvidersMu.Unlock()
+
+	for _, tc := range []struct {
+		name, route string
+		tier        ServiceTier
+		want        string
+	}{
+		{"default", "openai-codex", ServiceTierAuto, ""},
+		{"priority", "openai-codex", ServiceTierPriority, `"priority"`},
+		{"ultrafast", "openai-responses", ServiceTierUltrafast, `"ultrafast"`},
+		{"routed openai", "openai", ServiceTierPriority, `"priority"`},
+		{"custom responses", "test-gateway", ServiceTierUltrafast, `"ultrafast"`},
+		{"other responses provider", "github-copilot", ServiceTierPriority, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &codexClient{providerName: tc.route}
+			body, err := c.buildRequest(Request{Model: "gpt-6.2-sol", Reasoning: "xhigh", ServiceTier: tc.tier})
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wire map[string]json.RawMessage
+			if err := json.Unmarshal(data, &wire); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(wire["service_tier"]); got != tc.want {
+				t.Errorf("service_tier = %q, want %q (empty means omitted)", got, tc.want)
+			}
+			var reasoning codexReasoningConfig
+			if err := json.Unmarshal(wire["reasoning"], &reasoning); err != nil || reasoning.Effort != "xhigh" {
+				t.Errorf("reasoning = %s, want effort xhigh", wire["reasoning"])
+			}
+		})
+	}
+	if SupportsFastMode("openai", "gpt-4o") {
+		t.Fatal("Chat Completions route advertises Fast mode")
+	}
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func TestCopilotResponsesToolImagesReachModelOnce(t *testing.T) {
