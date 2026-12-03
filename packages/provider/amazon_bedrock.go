@@ -362,19 +362,24 @@ func normalizeBedrockToolResults(msgs []Message) []Message {
 // supports explicit prompt caching via cachePoint markers on Bedrock.
 // We use PriceCacheWrite > 0 as a proxy: every Bedrock-hosted Claude
 // model with a write price in the catalog supports cachePoint markers.
-// Nova models use automatic caching and don't need explicit markers.
+//
+// Amazon first-party models (Nova, Ergo) cache prompt prefixes
+// automatically, so they never get explicit markers. Ergo bills cache
+// writes, but rejects a cachePoint after toolResult blocks and in
+// assistant messages, which breaks every turn that follows a tool call.
 func bedrockModelSupportsCaching(modelID string) bool {
-	if m, err := FindModel("amazon-bedrock", modelID); err == nil {
-		return m.PriceCacheWrite > 0
-	}
-	// Some catalog entries are geo-prefix-only (e.g. global.amazon.ergo-1.0),
-	// so the bare ID is tried after the full ID.
 	stripped := modelID
 	for _, p := range bedrockGeoPrefixes {
 		if strings.HasPrefix(stripped, p+".") {
 			stripped = stripped[len(p)+1:]
 			break
 		}
+	}
+	if strings.HasPrefix(stripped, "amazon.") {
+		return false
+	}
+	if m, err := FindModel("amazon-bedrock", modelID); err == nil {
+		return m.PriceCacheWrite > 0
 	}
 	if m, err := FindModel("amazon-bedrock", stripped); err == nil {
 		return m.PriceCacheWrite > 0
