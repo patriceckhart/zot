@@ -31,6 +31,9 @@ func TestStatusBarAlwaysTwoLines(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("want 2 lines, got %d: %q", len(lines), lines)
 	}
+	if !strings.Contains(stripANSI(lines[0]), "base $1.242 (sub)") {
+		t.Errorf("line 1 should label baseline cost, got %q", lines[0])
+	}
 	if !strings.Contains(lines[0], "claude-opus-4-7") {
 		t.Errorf("line 1 should contain model, got %q", lines[0])
 	}

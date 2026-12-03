@@ -4024,6 +4024,8 @@ func (i *Interactive) applySettingChange(act settingsAction) {
 		i.applyQuickModelSetting(act.Key, act.StringValue)
 	case act.Key == "reasoning":
 		i.applyReasoningSetting(act.StringValue)
+	case act.Key == "service_tier":
+		i.runFastCommand([]string{act.StringValue})
 	case act.Key == "theme":
 		i.applyThemeSetting(act.StringValue)
 	case act.Key == "chat_timestamp_date":
@@ -6093,6 +6095,9 @@ func (i *Interactive) handleAuthEvent(ev auth.Event) {
 			ag.SeedCost(current.Cost())
 			ag.SeedLastTurnUsage(current.LastTurnUsage())
 			ag.SessionID = current.SessionID
+			if prov == currentProvider && model == currentModel {
+				ag.SetServiceTier(current.ServiceTier())
+			}
 		}
 		i.agent = ag
 		i.cfg.Provider = prov

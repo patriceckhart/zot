@@ -74,6 +74,7 @@ func TestAPIKeyLoginPreservesActiveSession(t *testing.T) {
 	current.SetMessages(messages)
 	current.SeedCost(cost)
 	current.SeedLastTurnUsage(last)
+	current.SetServiceTier(provider.ServiceTierPriority)
 	replacement := core.NewAgent(nil, "test-model", "", nil)
 	replacement.OnMessageAppended = func(provider.Message) {
 		t.Error("login must not append hydrated messages again")
@@ -100,6 +101,9 @@ func TestAPIKeyLoginPreservesActiveSession(t *testing.T) {
 	}
 	if replacement.SessionID != current.SessionID || replacement.Cost() != cost || replacement.LastTurnUsage() != last {
 		t.Fatal("login did not preserve session identity and usage")
+	}
+	if got := replacement.ServiceTier(); got != provider.ServiceTierPriority {
+		t.Errorf("service tier after login = %q, want priority", got)
 	}
 }
 

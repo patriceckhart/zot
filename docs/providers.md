@@ -829,7 +829,9 @@ Other API-key providers are stored under `additional_api_key_creds`. Prefer
 
 ## Responses service tiers
 
-In a local interactive session, `/fast` toggles Fast on or off.
+In a local interactive session, `/fast` opens a picker for Off, Fast, and
+Ultrafast with the current tier highlighted. Press Enter to apply the selection
+or Esc to close the picker without changing tiers.
 `/fast on` requests `service_tier: "priority"`, `/fast ultrafast` requests
 `service_tier: "ultrafast"`, and `/fast off` leaves the field unset.
 This applies to chat calls on OpenAI Responses, Codex, and custom
@@ -838,7 +840,9 @@ compaction, non-interactive runs, or attached sessions. The selection is not
 saved; starting a new session, resuming a session, or changing models resets it.
 
 The status bar shows the requested tier, not what was served. Availability
-depends on the provider, model, and account. Accelerated tiers may cost more.
+depends on the provider, model, and account. The status bar's `base $…`
+figure is a token-cost estimate at standard rates. It excludes any accelerated
+tier surcharge, including for earlier requests after `/fast off`.
 
 ## Custom providers and models
 

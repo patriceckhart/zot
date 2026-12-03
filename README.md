@@ -576,7 +576,7 @@ Slash command names are case-insensitive in the TUI and messaging backends; argu
 | `/logout [provider]` | Clear credentials for any logged-in provider, or all when omitted. `/logout openai-codex` clears ChatGPT/Codex subscription auth while preserving a public OpenAI API key; `/logout kimi` also disables fallback to the official Kimi Code CLI token until you log in to Kimi through zot again. |
 | `/model` | Pick a model from a list (or `/model <id>` to set directly). |
 | `/reasoning` | Set the reasoning level for subsequent model calls. |
-| `/fast [on\|off\|ultrafast]` | Select Fast or Ultrafast for subsequent Responses chat calls; off by default. |
+| `/fast [on\|off\|ultrafast]` | Open the Responses service tier picker, or set a tier directly with an argument. Off by default. |
 | `/llama` | Connect to the configured llama.cpp router, load, unload, or remove cached models, and search/download GGUF models from Hugging Face with live progress. Shown after llama.cpp login is configured. |
 | `/sessions` | Resume a previous session for this directory. |
 | `/new` | Persist the current conversation and start a fresh session in the same directory. Unavailable with `--no-session`. |

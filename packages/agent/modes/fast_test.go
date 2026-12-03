@@ -7,6 +7,7 @@ import (
 
 	"github.com/patriceckhart/zot/packages/core"
 	"github.com/patriceckhart/zot/packages/provider"
+	"github.com/patriceckhart/zot/packages/tui"
 )
 
 func TestFastCommand(t *testing.T) {
@@ -18,8 +19,6 @@ func TestFastCommand(t *testing.T) {
 		want    provider.ServiceTier
 		bad     bool
 	}{
-		{"/fast", provider.ServiceTierPriority, false},
-		{"/fast", provider.ServiceTierAuto, false},
 		{"/fast ultrafast", provider.ServiceTierUltrafast, false},
 		{"/fast typo", provider.ServiceTierUltrafast, true},
 		{"/fast off", provider.ServiceTierAuto, false},
@@ -39,6 +38,28 @@ func TestFastCommand(t *testing.T) {
 	i.applyModelSelection("openai-codex", "gpt-6.2-astra")
 	if ag.Model != "gpt-6.2-astra" || ag.ServiceTier() != provider.ServiceTierAuto {
 		t.Errorf("model switch: model = %q, tier = %q, status error = %q", ag.Model, ag.ServiceTier(), i.statusErr)
+	}
+}
+
+func TestFastPicker(t *testing.T) {
+	ctx := context.Background()
+	ag := core.NewAgent(nil, "gpt-6.2-sol", "", nil)
+	ag.SetServiceTier(provider.ServiceTierPriority)
+	i := NewInteractive(InteractiveConfig{Agent: ag, Provider: "openai-codex", Model: ag.Model})
+	i.runSlash(ctx, "/fast")
+	if !i.settingsDialog.Active() || i.settingsDialog.optionCursor != 1 || ag.ServiceTier() != provider.ServiceTierPriority {
+		t.Fatal("picker did not open on Fast without changing the tier")
+	}
+	i.handleKey(ctx, tui.Key{Kind: tui.KeyDown})
+	i.handleKey(ctx, tui.Key{Kind: tui.KeyEsc})
+	if i.settingsDialog.Active() || ag.ServiceTier() != provider.ServiceTierPriority {
+		t.Fatal("Escape did not close the picker without changing the tier")
+	}
+	i.runSlash(ctx, "/fast")
+	i.handleKey(ctx, tui.Key{Kind: tui.KeyDown})
+	i.handleKey(ctx, tui.Key{Kind: tui.KeyEnter})
+	if i.settingsDialog.Active() || ag.ServiceTier() != provider.ServiceTierUltrafast {
+		t.Fatal("Enter did not apply Ultrafast and close the picker")
 	}
 }
 

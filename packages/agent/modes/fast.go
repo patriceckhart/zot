@@ -6,6 +6,26 @@ import (
 	"github.com/patriceckhart/zot/packages/provider"
 )
 
+func (i *Interactive) openFastPicker(tier provider.ServiceTier) {
+	item := settingsItem{
+		key:   "service_tier",
+		label: "Responses service tier",
+		desc:  "Faster tiers may cost more. Availability depends on the provider, model, and account.",
+		options: []settingsOption{
+			{value: "off", label: "Off", desc: "use the provider default"},
+			{value: "on", label: "Fast", desc: "request priority"},
+			{value: "ultrafast", label: "Ultrafast", desc: "request ultrafast"},
+		},
+	}
+	switch tier {
+	case provider.ServiceTierPriority:
+		item.choice = 1
+	case provider.ServiceTierUltrafast:
+		item.choice = 2
+	}
+	i.settingsDialog.OpenDirectOption(item)
+}
+
 func (i *Interactive) runFastCommand(args []string) {
 	if i.rejectAttachedAction("/fast", "use a local interactive session") {
 		return
@@ -21,9 +41,8 @@ func (i *Interactive) runFastCommand(args []string) {
 	var tier provider.ServiceTier
 	switch len(args) {
 	case 0:
-		if i.agent.ServiceTier() == provider.ServiceTierAuto {
-			tier = provider.ServiceTierPriority
-		}
+		i.openFastPicker(i.agent.ServiceTier())
+		return
 	case 1:
 		switch strings.ToLower(args[0]) {
 		case "on", "fast":
