@@ -23,6 +23,7 @@ func TestNewSessionUnavailableWithoutPersistence(t *testing.T) {
 
 func TestNewSessionResetsConversationView(t *testing.T) {
 	ag := core.NewAgent(nil, "model", "", nil)
+	ag.SetServiceTier(provider.ServiceTierUltrafast)
 	ag.SetMessages([]provider.Message{{
 		Role:    provider.RoleUser,
 		Content: []provider.Content{provider.TextBlock{Text: "old conversation"}},
@@ -57,6 +58,9 @@ func TestNewSessionResetsConversationView(t *testing.T) {
 	}
 	if len(ag.Messages()) != 0 || len(i.view.Messages) != 0 {
 		t.Fatal("new session retained the previous transcript")
+	}
+	if ag.ServiceTier() != provider.ServiceTierAuto {
+		t.Fatal("new session retained the previous service tier")
 	}
 	if i.cumUsage != (provider.Usage{}) || i.lastCtxInput != 0 {
 		t.Fatalf("usage was not reset: cumulative=%+v context=%d", i.cumUsage, i.lastCtxInput)

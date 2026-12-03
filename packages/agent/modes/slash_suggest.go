@@ -43,6 +43,7 @@ var slashCatalog = []slashCommand{
 	{Name: "/logout", Desc: "clear a provider's credentials"},
 	{Name: "/model", Desc: "pick a model (or /model <id>)"},
 	{Name: "/reasoning", Desc: "set the reasoning level"},
+	{Name: "/fast", Desc: "open the Responses service tier picker"},
 	{Name: "/llama", Desc: "manage llama.cpp router models"},
 	{Name: "/sessions", Desc: "resume a previous session for this directory"},
 	{Name: "/new", Desc: "start a fresh session in this directory"},

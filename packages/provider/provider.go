@@ -275,6 +275,16 @@ type EventDone struct {
 
 func (EventDone) isEvent() {}
 
+// ServiceTier is the requested processing tier. The zero value leaves the
+// provider's normal processing policy in effect.
+type ServiceTier string
+
+const (
+	ServiceTierAuto      ServiceTier = ""
+	ServiceTierPriority  ServiceTier = "priority"
+	ServiceTierUltrafast ServiceTier = "ultrafast"
+)
+
 // Request is a single LLM call.
 type Request struct {
 	Model       string
@@ -287,6 +297,8 @@ type Request struct {
 	// "max". Empty disables reasoning. The max tier is sent natively only to
 	// models that support it and clamped elsewhere.
 	Reasoning string
+	// ServiceTier applies only to supported Responses routes.
+	ServiceTier ServiceTier
 	// StreamReasoning requests readable reasoning or summaries when the
 	// provider requires an explicit opt-in. It does not change effort.
 	StreamReasoning bool

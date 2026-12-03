@@ -31,6 +31,9 @@ func TestStatusBarAlwaysTwoLines(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("want 2 lines, got %d: %q", len(lines), lines)
 	}
+	if !strings.Contains(stripANSI(lines[0]), "base $1.242 (sub)") {
+		t.Errorf("line 1 should label baseline cost, got %q", lines[0])
+	}
 	if !strings.Contains(lines[0], "claude-opus-4-7") {
 		t.Errorf("line 1 should contain model, got %q", lines[0])
 	}
@@ -54,6 +57,26 @@ func TestStatusBarNoCWD(t *testing.T) {
 	})
 	if len(lines) != 1 {
 		t.Fatalf("empty cwd: want 1 line, got %d: %q", len(lines), lines)
+	}
+}
+
+func TestStatusBarServiceTier(t *testing.T) {
+	for _, tc := range []struct {
+		tier provider.ServiceTier
+		tag  string
+	}{
+		{provider.ServiceTierAuto, ""},
+		{provider.ServiceTierPriority, " [fast]"},
+		{provider.ServiceTierUltrafast, " [ultrafast]"},
+	} {
+		lines := StatusBar(StatusBarParams{
+			Theme: Dark, Provider: "openai-codex", Model: "gpt-6.2-sol",
+			Reasoning: "xhigh", ServiceTier: tc.tier, Cols: 100,
+		})
+		want := "(openai-codex) gpt-6.2-sol" + tc.tag + "  reasoning: xhigh"
+		if len(lines) == 0 || !strings.Contains(stripANSI(lines[0]), want) {
+			t.Errorf("tier %q: want %q in first line, got %q", tc.tier, want, lines)
+		}
 	}
 }
 

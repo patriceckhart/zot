@@ -23,6 +23,22 @@ import (
 
 const openaiResponsesDefaultBaseURL = "https://api.openai.com/v1/responses"
 
+// SupportsFastMode reports whether the selected route can request accelerated
+// service. The upstream still determines availability for the model and account.
+func SupportsFastMode(provider, model string) bool {
+	switch provider {
+	case "openai-codex", "openai-responses":
+		return true
+	case "openai":
+		m, err := FindModel(provider, model)
+		return err == nil && m.API == APIResponses
+	default:
+		customProvidersMu.RLock()
+		defer customProvidersMu.RUnlock()
+		return customProviders[provider].API == APIResponses
+	}
+}
+
 // openaiResponsesTransport rewrites headers so the codex client (which
 // is designed for chatgpt.com OAuth tokens) can target the public
 // OpenAI Responses API with a normal API key.
