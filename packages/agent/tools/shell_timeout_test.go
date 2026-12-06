@@ -24,7 +24,7 @@ func TestShellTimeout(t *testing.T) {
 		{0, 5, 5 * time.Second},
 		{10, 0, 10 * time.Second},
 		{10, -1, 10 * time.Second},
-		{10, 30, 10 * time.Second},
+		{10, 30, 30 * time.Second},
 		{10, 5, 5 * time.Second},
 		{10, 10, 10 * time.Second},
 	} {
@@ -46,10 +46,24 @@ func TestShellTimeout(t *testing.T) {
 		if _, err := shellTimeout(0, int(overflow)); err == nil {
 			t.Fatal("accepted overflowing requested timeout")
 		}
-		got, err := shellTimeout(10, int(overflow))
-		if err != nil || got != 10*time.Second {
-			t.Fatal("failed to cap large requested timeout")
+		if _, err := shellTimeout(10, int(overflow)); err == nil {
+			t.Fatal("accepted overflowing requested timeout with a configured default")
 		}
+	}
+}
+
+func TestShellTimeoutDescription(t *testing.T) {
+	for _, description := range []string{
+		(&BashTool{TimeoutSeconds: 300}).Description(),
+		(&BashTool{Shell: []string{"bash", "-c"}, TimeoutSeconds: 300}).Description(),
+		(&PowerShellTool{TimeoutSeconds: 300}).Description(),
+	} {
+		if !strings.Contains(description, "Default timeout: 300 seconds") || !strings.Contains(description, "override") {
+			t.Errorf("missing default or override in description: %q", description)
+		}
+	}
+	if got := (&BashTool{}).Description(); !strings.Contains(got, "No default timeout") {
+		t.Errorf("missing unlimited default in description: %q", got)
 	}
 }
 
@@ -69,7 +83,6 @@ func TestConfiguredShellTimeout(t *testing.T) {
 		`{"command":"ignored"}`,
 		`{"command":"ignored","timeout":0}`,
 		`{"command":"ignored","timeout":-1}`,
-		`{"command":"ignored","timeout":60}`,
 	} {
 		t.Run(args, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

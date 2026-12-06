@@ -15,12 +15,19 @@ func ValidateShellTimeout(seconds int) error {
 	return nil
 }
 
+func shellTimeoutDescription(configured int) string {
+	if configured > 0 {
+		return fmt.Sprintf(" Default timeout: %d seconds. Set `timeout` to a positive number of seconds to override it.", configured)
+	}
+	return " No default timeout. Set `timeout` to a positive number of seconds to limit execution."
+}
+
 func shellTimeout(configured, requested int) (time.Duration, error) {
 	if err := ValidateShellTimeout(configured); err != nil {
 		return 0, err
 	}
 	seconds := requested
-	if configured > 0 && (seconds <= 0 || seconds > configured) {
+	if seconds <= 0 {
 		seconds = configured
 	}
 	if seconds <= 0 {

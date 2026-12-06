@@ -33,7 +33,7 @@ type BashTool struct {
 	StartupFile string
 	// Shell is an optional argv prefix. The command is appended as one argument.
 	Shell []string
-	// TimeoutSeconds caps execution time. Zero leaves execution unlimited.
+	// TimeoutSeconds is the default execution timeout. Zero means no default.
 	TimeoutSeconds int
 }
 
@@ -47,9 +47,9 @@ const bashSchema = `{"type":"object","properties":{"command":{"type":"string"},"
 func (t *BashTool) Name() string { return "bash" }
 func (t *BashTool) Description() string {
 	if len(t.Shell) > 0 {
-		return fmt.Sprintf("Run a command via configured shell argv %q, with the command appended as the final argument. stdout+stderr merged.", t.Shell)
+		return fmt.Sprintf("Run a command via configured shell argv %q, with the command appended as the final argument. stdout+stderr merged.", t.Shell) + shellTimeoutDescription(t.TimeoutSeconds)
 	}
-	return shellDescription(currentShell())
+	return shellDescription(currentShell()) + shellTimeoutDescription(t.TimeoutSeconds)
 }
 func (t *BashTool) Schema() json.RawMessage       { return json.RawMessage(bashSchema) }
 func (t *BashTool) OutputSchema() json.RawMessage { return json.RawMessage(shellOutputSchema) }

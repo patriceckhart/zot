@@ -38,7 +38,7 @@ type Config struct {
 	// Empty preserves platform-specific shell auto-detection.
 	Shell []string `json:"shell,omitempty"`
 
-	// ShellTimeoutSeconds caps shell execution time. Zero means unlimited.
+	// ShellTimeoutSeconds is the default shell execution timeout. Zero means no default.
 	ShellTimeoutSeconds int `json:"shell_timeout_seconds,omitempty"`
 
 	// DisabledProviders blocks inference, credential resolution, and discovery.
