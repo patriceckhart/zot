@@ -57,6 +57,68 @@ func TestLoadUserModelsRegistersModelLevelBaseURLCustomProvider(t *testing.T) {
 	}
 }
 
+func TestLoadUserModelsExpandsBaseURL(t *testing.T) {
+	previousProviders := CustomProviders()
+	previousNonChat := NonChatModels()
+	customProvidersMu.RLock()
+	previousErrors := modelBaseURLErrors
+	customProvidersMu.RUnlock()
+	t.Cleanup(func() {
+		customProvidersMu.Lock()
+		customProviders = previousProviders
+		modelBaseURLErrors = previousErrors
+		customProvidersMu.Unlock()
+		setNonChatModels(previousNonChat)
+	})
+	t.Setenv("ZOT_TEST_PROXY", "http://127.0.0.1:49152")
+	t.Setenv("ZOT_TEST_EMPTY", "")
+	const missing = "ZOT_TEST_UNSET_BASE_URL"
+	if _, ok := os.LookupEnv(missing); ok {
+		t.Skip("test requires " + missing + " to be unset")
+	}
+	path := filepath.Join(t.TempDir(), "models.json")
+	err := os.WriteFile(path, []byte(`{
+		"providers": {
+			"proxy": {
+				"baseUrl": "${ZOT_TEST_PROXY}/v1",
+				"auth": "none",
+				"discover": true,
+				"models": [
+					{"id": "inherited"},
+					{"id": "override", "baseUrl": "${ZOT_TEST_PROXY}/other"},
+					{"id": "invalid", "baseUrl": "${ZOT_TEST_EMPTY}"}
+				]
+			},
+			"invalid-proxy": {
+				"baseUrl": "${`+missing+`}",
+				"discover": true,
+				"models": [{"id": "unavailable"}]
+			}
+		}
+	}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	models, warnings := LoadUserModelsWithWarnings(path)
+	if len(models) != 2 || models[0].ID != "inherited" || models[0].BaseURL != "http://127.0.0.1:49152/v1" ||
+		models[1].ID != "override" || models[1].BaseURL != "http://127.0.0.1:49152/other" {
+		t.Fatalf("unexpected models: %+v", models)
+	}
+	providers := CustomProviders()
+	if cfg := providers["proxy"]; cfg.BaseURL != models[0].BaseURL || !cfg.Discover || !cfg.NoAuth {
+		t.Fatalf("unexpected proxy config: %+v", cfg)
+	}
+	if _, ok := providers["invalid-proxy"]; ok {
+		t.Fatal("provider with unresolved baseUrl was registered")
+	}
+	joined := strings.Join(warnings, "\n")
+	if len(warnings) != 2 || !strings.Contains(joined, `model "proxy/invalid" baseUrl: environment variable ZOT_TEST_EMPTY`) ||
+		!strings.Contains(joined, `provider "invalid-proxy" baseUrl: environment variable `+missing) {
+		t.Fatalf("unexpected warnings: %v", warnings)
+	}
+}
+
 func TestLoadUserModelsReasoningLevelMap(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "models.json")

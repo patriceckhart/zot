@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -58,9 +59,12 @@ type CustomProviderConfig struct {
 	Discover bool
 }
 
+type modelBaseURLKey struct{ provider, model string }
+
 var (
-	customProvidersMu sync.RWMutex
-	customProviders   = map[string]CustomProviderConfig{}
+	modelBaseURLErrors map[modelBaseURLKey]error
+	customProvidersMu  sync.RWMutex
+	customProviders    = map[string]CustomProviderConfig{}
 )
 
 // CustomProviders returns an independent snapshot of the user-defined providers
@@ -70,6 +74,17 @@ func CustomProviders() map[string]CustomProviderConfig {
 	customProvidersMu.RLock()
 	defer customProvidersMu.RUnlock()
 	return maps.Clone(customProviders)
+}
+
+// ConfiguredBaseURLError reports an unresolved endpoint for the provider or model.
+// Pass an empty model to check only provider-level configuration.
+func ConfiguredBaseURLError(provider, model string) error {
+	customProvidersMu.RLock()
+	defer customProvidersMu.RUnlock()
+	if err := modelBaseURLErrors[modelBaseURLKey{provider: provider}]; err != nil {
+		return err
+	}
+	return modelBaseURLErrors[modelBaseURLKey{provider, model}]
 }
 
 // UserModel is a single model entry in the user's models.json.
@@ -153,6 +168,7 @@ func LoadUserModelsWithWarnings(path string) ([]Model, []string) {
 	var nonChat []NonChatModel
 	// Build privately so concurrent readers never observe a partial reload.
 	providers := map[string]CustomProviderConfig{}
+	endpointErrors := map[modelBaseURLKey]error{}
 	for providerName, prov := range file.Providers {
 		if providerName == "" {
 			warnings = append(warnings, "models.json: empty provider key skipped")
@@ -171,17 +187,38 @@ func LoadUserModelsWithWarnings(path string) ([]Model, []string) {
 			normalized = "deepseek"
 		}
 
+		baseURL, err := expandModelBaseURL(prov.BaseURL)
+		if err != nil {
+			configErr := fmt.Errorf("models.json: provider %q baseUrl: %w", providerName, err)
+			endpointErrors[modelBaseURLKey{provider: normalized}] = configErr
+			warnings = append(warnings, configErr.Error()+" (provider skipped)")
+			continue
+		}
+		prov.BaseURL = baseURL
+		var invalidModelURLs map[int]bool
+		hasModelBaseURL := false
+		for i, um := range prov.Models {
+			baseURL, err := expandModelBaseURL(um.BaseURL)
+			if err != nil {
+				configErr := fmt.Errorf("models.json: model %q baseUrl: %w", providerName+"/"+um.ID, err)
+				if um.ID != "" {
+					endpointErrors[modelBaseURLKey{normalized, um.ID}] = configErr
+				}
+				warnings = append(warnings, configErr.Error()+" (model skipped)")
+				if invalidModelURLs == nil {
+					invalidModelURLs = make(map[int]bool)
+				}
+				invalidModelURLs[i] = true
+				continue
+			}
+			prov.Models[i].BaseURL = baseURL
+			hasModelBaseURL = hasModelBaseURL || baseURL != ""
+		}
+
 		// Register custom providers that carry endpoint metadata either at
 		// the provider level or on any model. Model-level baseUrl-only
 		// configs still need a custom provider entry so Resolve/NewClient
 		// accept the provider name and choose a wire format.
-		hasModelBaseURL := false
-		for _, um := range prov.Models {
-			if um.BaseURL != "" {
-				hasModelBaseURL = true
-				break
-			}
-		}
 		// Discovery needs one endpoint to list from, so it is tied to the
 		// provider-level baseUrl rather than per-model overrides.
 		discover := prov.Discover
@@ -227,6 +264,9 @@ func LoadUserModelsWithWarnings(path string) ([]Model, []string) {
 		}
 
 		for i, um := range prov.Models {
+			if invalidModelURLs[i] {
+				continue
+			}
 			if um.ID == "" {
 				warnings = append(warnings, fmt.Sprintf("models.json: provider %q entry #%d has empty id; skipped", providerName, i))
 				continue
@@ -306,9 +346,28 @@ func LoadUserModelsWithWarnings(path string) ([]Model, []string) {
 	}
 	customProvidersMu.Lock()
 	customProviders = providers
+	modelBaseURLErrors = endpointErrors
 	customProvidersMu.Unlock()
 	setNonChatModels(nonChat)
 	return out, warnings
+}
+
+var modelBaseURLEnvRef = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}`)
+
+func expandModelBaseURL(baseURL string) (string, error) {
+	var missing string
+	expanded := modelBaseURLEnvRef.ReplaceAllStringFunc(baseURL, func(ref string) string {
+		name := ref[2 : len(ref)-1]
+		value := os.Getenv(name)
+		if strings.TrimSpace(value) == "" && missing == "" {
+			missing = name
+		}
+		return value
+	})
+	if missing != "" {
+		return "", fmt.Errorf("environment variable %s is unset or blank", missing)
+	}
+	return expanded, nil
 }
 
 // SetUserModels merges user-defined models into the active catalog.
