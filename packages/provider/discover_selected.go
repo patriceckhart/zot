@@ -58,6 +58,8 @@ func DiscoverSelectedModels(ctx context.Context, providerID, credential, authMet
 		models, err = DiscoverCloudGPU(ctx, baseURL)
 	case "uberllm":
 		models, err = DiscoverUberLLM(ctx, baseURL)
+	case "atlascloud":
+		models, err = DiscoverAtlasCloud(ctx, credential, baseURL)
 	case "amazon-bedrock", "bedrock", "ollama", "local", LlamaCPPProviderID, LMStudioProviderID:
 		return nil, false, nil
 	default:

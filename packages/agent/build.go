@@ -226,6 +226,8 @@ func defaultModelForProvider(prov string) string {
 		return "deepseek-v4-flash"
 	case "uberllm":
 		return "deepseek/deepseek-v4-flash"
+	case "atlascloud":
+		return "deepseek-ai/deepseek-v4-flash"
 	case "mistral":
 		return "mistral-large-latest"
 	case "zai":
@@ -267,7 +269,7 @@ func defaultModelForProvider(prov string) string {
 var knownProviders = []string{
 	"anthropic", "openai", "openai-codex", "openai-responses", "kimi", "deepseek", "google", "ollama", provider.LlamaCPPProviderID, provider.LMStudioProviderID,
 	"moonshotai", "moonshotai-cn", provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID,
-	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm",
+	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm", "atlascloud",
 	"mistral", "zai",
 	"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
 	"minimax", "minimax-cn",
@@ -582,6 +584,16 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	// selections before asynchronous discovery completes; the API validates
 	// unknown IDs. Plain unknown values still fall back to the default.
 	if err != nil && provName == "uberllm" && isGatewayRoutedModelID(model) {
+		resolvedModel = provider.Model{
+			Provider: provName, ID: model, DisplayName: model,
+			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
+		}
+		err = nil
+	}
+	// Atlas Cloud model IDs are vendor/model. Preserve route-qualified explicit
+	// selections before asynchronous discovery completes; the API validates
+	// unknown IDs. Plain unknown values still fall back to the default.
+	if err != nil && provName == "atlascloud" && isGatewayRoutedModelID(model) {
 		resolvedModel = provider.Model{
 			Provider: provName, ID: model, DisplayName: model,
 			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
@@ -1118,6 +1130,8 @@ func (r Resolved) NewClient() provider.Client {
 		return wrap(provider.NewCloudGPU(r.Credential, r.BaseURL))
 	case "uberllm":
 		return wrap(provider.NewUberLLM(r.Credential, r.BaseURL))
+	case "atlascloud":
+		return wrap(provider.NewAtlasCloud(r.Credential, r.BaseURL))
 	case "zai":
 		return wrap(provider.NewZAI(r.Credential, r.BaseURL))
 	case "xiaomi":
@@ -1480,6 +1494,8 @@ func envVarName(providerID string) string {
 		return "CLOUDGPU"
 	case "uberllm":
 		return "UBERLLM"
+	case "atlascloud":
+		return "ATLASCLOUD"
 	case "mistral":
 		return "MISTRAL"
 	case "zai":

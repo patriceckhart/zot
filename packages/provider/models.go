@@ -355,6 +355,19 @@ var Catalog = []Model{
 		BaseURL: uberllmDefaultBaseURL,
 	},
 
+	// ---- Atlas Cloud ----
+	// Seed entry only: deepseek-ai/deepseek-v4-flash is the default returned
+	// by defaultModelForProvider so it resolves offline. Atlas Cloud is an
+	// OpenAI-compatible gateway; limits and prices come from the
+	// https://api.atlascloud.ai/v1/models catalog (2026-12-07).
+	{
+		Provider: "atlascloud", ID: "deepseek-ai/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash (Atlas Cloud)",
+		Input:         []string{"text"},
+		ContextWindow: 1048576, MaxOutput: 393216, Reasoning: true,
+		PriceInput: 0.14, PriceOutput: 0.28, PriceCacheRead: 0.028,
+		BaseURL: atlascloudDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",

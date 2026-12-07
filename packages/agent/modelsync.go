@@ -111,11 +111,11 @@ func ValidateAndRepairConfig() {
 			// Gateway providers can serve routed model ids like
 			// "deepseek/deepseek-v4-flash" even when the local catalog does not
 			// know them. Preserve only routed ids; plain typos are still repaired.
-			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "uberllm") && isGatewayRoutedModelID(cfg.Model)) {
+			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "uberllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
 				// Local discovery is transient. Preserve the selected LM Studio
 				// or discovery-enabled custom provider ID even if another
 				// provider has an identically named model. Routed gateway,
-				// Runcrate, and UberLLM IDs are also valid without a catalog
+				// Runcrate, UberLLM, and Atlas Cloud IDs are also valid without a catalog
 				// entry. Cheaper Inference, Opper, and CloudGPU use plain IDs,
 				// which must survive until discovery finishes.
 			} else if m, err := provider.FindModel("", cfg.Model); err == nil {
@@ -249,6 +249,15 @@ func refreshModels() {
 	}
 	opperCancel()
 
+	// Atlas Cloud's list requires a key, so refresh it independently of the
+	// shared cache and never carry one key's models over to another.
+	atlasCtx, atlasCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	var atlasModels []provider.Model
+	if cred, _, err := resolveCredentialForBackground(atlasCtx, "atlascloud"); err == nil {
+		atlasModels, _ = provider.DiscoverAtlasCloud(atlasCtx, cred, "")
+	}
+	atlasCancel()
+
 	// xAI's list is credential-scoped. Refresh independently of the shared
 	// cache, and do not execute credential commands in the background.
 	xaiCtx, xaiCancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -365,6 +374,7 @@ func refreshModels() {
 	all = mergeYoloAutoModels(all, yoloModels)
 	all = mergeCheaperInferenceModels(all, cheaperModels)
 	all = mergeOpperModels(all, opperModels)
+	all = mergeAtlasCloudModels(all, atlasModels)
 	all = mergeXAIModels(all, xaiModels)
 	provider.SetLiveModels(all)
 	// Keep explicit metadata overrides above refreshed server catalogs.
@@ -410,6 +420,18 @@ func mergeOpperModels(existing, live []provider.Model) []provider.Model {
 	out := make([]provider.Model, 0, len(existing)+len(live))
 	for _, model := range existing {
 		if model.Provider != "opper" {
+			out = append(out, model)
+		}
+	}
+	return append(out, live...)
+}
+
+// mergeAtlasCloudModels drops cached Atlas Cloud entries even on discovery
+// failure or logout. The static seed remains available as an offline fallback.
+func mergeAtlasCloudModels(existing, live []provider.Model) []provider.Model {
+	out := make([]provider.Model, 0, len(existing)+len(live))
+	for _, model := range existing {
+		if model.Provider != "atlascloud" {
 			out = append(out, model)
 		}
 	}
