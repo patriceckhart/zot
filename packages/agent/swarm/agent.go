@@ -77,6 +77,10 @@ type Agent struct {
 	lastAssistant string
 	// Large detached logs are loaded in full only when their transcript is viewed or resumed.
 	needsFullReplay bool
+	// Detached agents defer even the bounded log-tail replay until their
+	// session becomes active, so startup reads only meta.json for agents
+	// that belong to other sessions.
+	needsTailReplay bool
 	finished        time.Time
 	lastErr         error
 
