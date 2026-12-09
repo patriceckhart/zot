@@ -240,7 +240,7 @@ func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
 
 	reasoning := ClampReasoningForModel(m, req.Reasoning)
 	adaptive := usesAdaptiveThinking(m)
-	adaptiveEffort := adaptive && (!m.AdaptiveThinkingCompat || miniMaxFlash(m))
+	adaptiveEffort := adaptive && (!m.AdaptiveThinkingCompat || miniMaxEffortModel(m))
 
 	out := &anthRequest{
 		Model:     req.Model,
@@ -373,7 +373,7 @@ func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
 	req.Messages = RepairOrphanedToolResults(req.Messages)
 	for _, msg := range req.Messages {
 		renameTools := c.oauthTok != ""
-		preserveThinking := miniMaxFlash(m) || miniMaxTextID(m) == "minimax-m3"
+		preserveThinking := miniMaxEffortModel(m) || miniMaxTextID(m) == "minimax-m3"
 		switch msg.Role {
 		case RoleUser:
 			out.Messages = append(out.Messages, anthMessage{
@@ -649,7 +649,7 @@ func (c *anthropicClient) runStream(ctx context.Context, resp *http.Response, re
 	if model.ID == "" {
 		model, _ = FindModel("", req.Model)
 	}
-	preserveThinking := miniMaxFlash(model) || miniMaxTextID(model) == "minimax-m3"
+	preserveThinking := miniMaxEffortModel(model) || miniMaxTextID(model) == "minimax-m3"
 	out <- EventStart{Model: req.Model, Provider: c.Name()}
 
 	raw := make(chan sseEvent, 16)

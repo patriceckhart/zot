@@ -348,7 +348,7 @@ func (c *openaiClient) buildRequest(req Request) (*oaiRequest, error) {
 			// The advertised wire value is minimal, not zot's UI spelling.
 			effort = "minimal"
 		}
-		if miniMaxFlash(m) {
+		if miniMaxEffortModel(m) {
 			effort = reasoning // Preserve xhigh/max; Flash does not accept none.
 		} else if miniMaxTextID(m) == "minimax-m3" {
 			effort = "" // M3 does not implement Flash's effort control.

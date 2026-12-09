@@ -47,6 +47,14 @@ func miniMaxFlash(m Model) bool {
 	return false
 }
 
+func directMiniMaxM4(m Model) bool {
+	return (m.Provider == "minimax" || m.Provider == "minimax-cn") && m.ID == "MiniMax-M4"
+}
+
+func miniMaxEffortModel(m Model) bool {
+	return directMiniMaxM4(m) || miniMaxFlash(m)
+}
+
 func ordinaryMiniMaxChoice(m Model) bool {
 	if m.Source == "user" {
 		return true
@@ -55,5 +63,5 @@ func ordinaryMiniMaxChoice(m Model) bool {
 	// Only retire numbered text-model families; preserve media IDs.
 	text := strings.HasPrefix(id, "minimax-m") && len(id) > len("minimax-m") && id[len("minimax-m")] >= '0' && id[len("minimax-m")] <= '9'
 	text = text || id == "minimax-text-01"
-	return !text || id == "minimax-m3" || miniMaxFlash(m)
+	return !text || id == "minimax-m3" || miniMaxEffortModel(m)
 }

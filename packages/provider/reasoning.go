@@ -52,7 +52,7 @@ func defaultReasoningLevels(model Model) []string {
 	}
 	// Opus 5.5 and Sonnet 5.5 always use adaptive thinking, including at
 	// their lowest effort.
-	if alwaysOnAdaptiveThinking(id) || miniMaxFlash(model) {
+	if alwaysOnAdaptiveThinking(id) || miniMaxEffortModel(model) {
 		return []string{"low", "medium", "high", "xhigh", "max"}
 	}
 	if (model.API == "google" || model.Provider == "google" || model.Provider == "google-vertex") && strings.Contains(id, "gemini-3") {
@@ -151,7 +151,7 @@ func hasReasoningLevelOverride(model Model, level string) bool {
 // for the active model. Ties prefer the higher level.
 func ClampReasoningForModel(model Model, level string) string {
 	normalized := NormalizeReasoning(level)
-	if miniMaxFlash(model) && normalized == "" {
+	if miniMaxEffortModel(model) && normalized == "" {
 		normalized = "max" // Apply user mappings and restrictions to Flash's default too.
 	}
 	available := AvailableReasoningLevels(model)

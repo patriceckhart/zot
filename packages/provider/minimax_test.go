@@ -19,7 +19,7 @@ func TestMiniMaxOrdinaryCatalog(t *testing.T) {
 		for _, m := range models {
 			ids = append(ids, m.ID)
 		}
-		if !reflect.DeepEqual(ids, []string{"MiniMax-M3.1-Flash", "MiniMax-M3"}) {
+		if !reflect.DeepEqual(ids, []string{"MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"}) {
 			t.Fatalf("%s: %v", p, ids)
 		}
 		m, ok := FindModel(p, "MiniMax-M2.7")
@@ -28,7 +28,7 @@ func TestMiniMaxOrdinaryCatalog(t *testing.T) {
 		}
 	}
 	for _, m := range Active() {
-		if id := miniMaxTextID(m); id != "" && id != "minimax-m3" && !miniMaxFlash(m) {
+		if id := miniMaxTextID(m); id != "" && id != "minimax-m3" && !miniMaxEffortModel(m) {
 			t.Errorf("legacy choice visible: %s/%s", m.Provider, m.ID)
 		}
 	}
@@ -41,19 +41,22 @@ func TestMiniMaxOrdinaryCatalog(t *testing.T) {
 	}
 }
 
-func TestMiniMaxFlashHTTP(t *testing.T) {
+func TestMiniMaxEffortHTTP(t *testing.T) {
 	for _, route := range []struct {
 		provider, id string
 		anthropic    bool
 	}{
 		{"minimax", "MiniMax-M3.1-Flash", true},
 		{"minimax-cn", "MiniMax-M3.1-Flash", true},
+		{"minimax", "MiniMax-M4", true},
+		{"minimax-cn", "MiniMax-M4", true},
+		{"minimax", "MiniMax-M4", false},
 		{"minimax", "MiniMax-M3.1-Flash", false},
 		{"openrouter", "minimax/minimax-m3.1-flash:free", false},
 		{"opencode", "minimax-m3.1-flash-free", false},
 	} {
 		for _, effort := range []string{"", "off", "low", "medium", "high", "xhigh", "max"} {
-			t.Run(route.provider+fmt.Sprint(route.anthropic)+"/"+effort, func(t *testing.T) {
+			t.Run(route.provider+"/"+route.id+"/"+fmt.Sprint(route.anthropic)+"/"+effort, func(t *testing.T) {
 				m, ok := FindModel(route.provider, route.id)
 				if ok != nil {
 					t.Fatal("missing model")
