@@ -12,7 +12,8 @@ package swarm
 //
 // We don't try to keep meta.json in sync with mutable state (status,
 // activity, transcript). Those live in the events log (durable) and
-// in-memory Agent fields (rebuilt by Reload from the log tail).
+// in-memory Agent fields (rebuilt from the log tail once the agent's
+// session becomes active; see Swarm.SetActiveSession).
 // Keeping meta.json immutable means we never have to worry about
 // concurrent writers stomping on each other and the file matters
 // only on the spawn/reload boundary.
@@ -190,9 +191,8 @@ func (f *Swarm) Reload() (loaded int, errs []error) {
 const detachedReplayBytes = 4 << 20
 
 // buildDetachedAgent constructs an Agent from a meta.json with no
-// running Runner. The agent's transcript is populated from the tail
-// of its event log so the dashboard immediately shows recent output;
-// activity is inferred from the last lifecycle event.
+// running Runner. Transcript and activity recovery are deferred until
+// session activation or direct access.
 //
 // The returned Agent has a closed `done` channel because Wait should
 // return instantly: there is nothing to wait for.
@@ -228,38 +228,61 @@ func (f *Swarm) buildDetachedAgent(m agentMeta) *Agent {
 	// a fresh channel before starting the new runner.
 	close(a.done)
 
-	// Recover transcript + activity hints from the event log. Best
-	// effort: a missing or unreadable log just leaves the agent
-	// detached with an empty transcript.
-	if a.EventLogPath != "" {
-		if evs, err := ReadEventLogTail(a.EventLogPath, detachedReplayBytes); err == nil {
-			replayEventsIntoAgent(a, evs)
-		}
-		if fi, err := os.Stat(a.EventLogPath); err == nil && fi.Size() > detachedReplayBytes {
-			a.needsFullReplay = true
-		}
-	}
+	// Recovering the transcript and status hints from the event log is
+	// deferred: Reload runs before the host knows its session, and most
+	// agents belong to other sessions that /swarm never shows. The
+	// bounded tail is replayed by SetActiveSession for visible agents,
+	// or on demand by the dashboard and Resume.
+	a.needsTailReplay = a.EventLogPath != ""
 	return a
 }
 
-// loadFullTranscript backfills a detached agent on demand. Keep the
-// status inferred from the newest lifecycle event in the startup tail.
+// loadTailReplay recovers a detached agent's status, activity hints and
+// recent transcript from the bounded tail of its event log. Best effort:
+// a missing or unreadable log leaves the agent detached with an empty
+// transcript. Idempotent and safe to call concurrently.
+func (a *Agent) loadTailReplay() {
+	a.replayDetached(false)
+}
+
+// loadFullTranscript backfills a detached agent on demand.
 // The agent's mutex serializes concurrent dashboard refreshes and resume.
 func (a *Agent) loadFullTranscript() {
+	a.replayDetached(true)
+}
+
+func (a *Agent) replayDetached(full bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if !a.needsFullReplay {
+	if !a.needsTailReplay && (!full || !a.needsFullReplay) {
 		return
 	}
-	evs, err := ReadEventLog(a.EventLogPath)
+	var (
+		evs []Event
+		err error
+	)
+	if full {
+		evs, err = ReadEventLog(a.EventLogPath)
+	} else {
+		evs, err = ReadEventLogTail(a.EventLogPath, detachedReplayBytes)
+	}
 	if err != nil {
 		return
 	}
-	full := &Agent{status: StatusDetached, activity: "detached"}
-	replayEventsIntoAgent(full, evs)
-	a.transcript = full.transcript
-	a.lastAssistant = full.lastAssistant
-	a.needsFullReplay = false
+	a.needsTailReplay = false
+	replayed := &Agent{status: StatusDetached, activity: "detached"}
+	replayEventsIntoAgent(replayed, evs)
+	// Full replay supersedes the tail's provisional status, even if the
+	// last lifecycle event predates the tail window.
+	a.status = replayed.status
+	a.activity = replayed.activity
+	a.transcript = replayed.transcript
+	a.lastAssistant = replayed.lastAssistant
+	if full {
+		a.needsFullReplay = false
+	} else if fi, statErr := os.Stat(a.EventLogPath); statErr == nil && fi.Size() > detachedReplayBytes {
+		a.needsFullReplay = true
+	}
 }
 
 // replayEventsIntoAgent re-derives an agent's transcript and last
@@ -419,6 +442,9 @@ func (f *Swarm) Resume(ctx context.Context, id string) (*Agent, error) {
 	}
 	a.lastAssistant = existing.Snapshot().LastAssistant
 	if err := a.loadQueue(); err != nil {
+		return nil, err
+	}
+	if err := a.recoverQueueLocked(); err != nil {
 		return nil, err
 	}
 	if len(a.followups) > 0 {
