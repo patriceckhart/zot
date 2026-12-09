@@ -106,6 +106,7 @@ type Agent struct {
 	queueRunning       bool
 	queueWG            sync.WaitGroup
 	queueLoadErr       error
+	needsQueueRecovery bool
 	queueWake          uint64
 	ready              bool
 	busy               bool

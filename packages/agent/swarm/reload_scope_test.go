@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -107,5 +108,36 @@ func TestDeferredReplayOnDemand(t *testing.T) {
 	a.loadFullTranscript()
 	if pending, status, lines := replayState(a); pending || status != StatusDone || lines != 1 {
 		t.Fatalf("on-demand replay: pending=%t status=%s lines=%d", pending, status, lines)
+	}
+}
+
+func TestFullReplayStatusDoesNotDependOnPriorTailReplay(t *testing.T) {
+	root := t.TempDir()
+	writeDetachedFixture(t, root, "large", "session-a")
+	path := filepath.Join(root, "agents", "large", "events.jsonl")
+	log, err := OpenEventLog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendErr := log.Append(NewEvent("diagnostic", map[string]any{"text": strings.Repeat("x", detachedReplayBytes)}))
+	closeErr := log.Close()
+	if appendErr != nil || closeErr != nil {
+		t.Fatalf("append=%v close=%v", appendErr, closeErr)
+	}
+	for _, tailFirst := range []bool{false, true} {
+		f := New(Config{Root: root, RepoRoot: root})
+		if loaded, errs := f.Reload(); loaded != 1 || len(errs) != 0 {
+			t.Fatalf("reload loaded=%d errs=%v", loaded, errs)
+		}
+		if tailFirst {
+			f.SetActiveSession("session-a")
+			if got := f.Get("large").Status(); got != StatusDetached {
+				t.Fatalf("tail status = %s, want detached", got)
+			}
+		}
+		got := f.SnapshotAll()
+		if len(got) != 1 || got[0].Status != StatusDone || got[0].Activity != "shutdown (offline)" {
+			t.Fatalf("tailFirst=%t: full replay returned %+v", tailFirst, got)
+		}
 	}
 }

@@ -191,9 +191,8 @@ func (f *Swarm) Reload() (loaded int, errs []error) {
 const detachedReplayBytes = 4 << 20
 
 // buildDetachedAgent constructs an Agent from a meta.json with no
-// running Runner. The agent's transcript is populated from the tail
-// of its event log so the dashboard immediately shows recent output;
-// activity is inferred from the last lifecycle event.
+// running Runner. Transcript and activity recovery are deferred until
+// session activation or direct access.
 //
 // The returned Agent has a closed `done` channel because Wait should
 // return instantly: there is nothing to wait for.
@@ -246,8 +245,7 @@ func (a *Agent) loadTailReplay() {
 	a.replayDetached(false)
 }
 
-// loadFullTranscript backfills a detached agent on demand, replaying the
-// tail first when that has not happened yet.
+// loadFullTranscript backfills a detached agent on demand.
 // The agent's mutex serializes concurrent dashboard refreshes and resume.
 func (a *Agent) loadFullTranscript() {
 	a.replayDetached(true)
@@ -268,19 +266,16 @@ func (a *Agent) replayDetached(full bool) {
 	} else {
 		evs, err = ReadEventLogTail(a.EventLogPath, detachedReplayBytes)
 	}
-	wasTail := a.needsTailReplay
-	a.needsTailReplay = false
 	if err != nil {
 		return
 	}
+	a.needsTailReplay = false
 	replayed := &Agent{status: StatusDetached, activity: "detached"}
 	replayEventsIntoAgent(replayed, evs)
-	if wasTail {
-		// The status hint comes from the newest lifecycle event, which
-		// the tail and the full log share.
-		a.status = replayed.status
-		a.activity = replayed.activity
-	}
+	// Full replay supersedes the tail's provisional status, even if the
+	// last lifecycle event predates the tail window.
+	a.status = replayed.status
+	a.activity = replayed.activity
 	a.transcript = replayed.transcript
 	a.lastAssistant = replayed.lastAssistant
 	if full {
@@ -447,6 +442,9 @@ func (f *Swarm) Resume(ctx context.Context, id string) (*Agent, error) {
 	}
 	a.lastAssistant = existing.Snapshot().LastAssistant
 	if err := a.loadQueue(); err != nil {
+		return nil, err
+	}
+	if err := a.recoverQueueLocked(); err != nil {
 		return nil, err
 	}
 	if len(a.followups) > 0 {

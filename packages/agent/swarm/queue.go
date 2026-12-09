@@ -67,8 +67,8 @@ func (f *Swarm) QueueTurn(id, text string, complete func(QueuedTurn) bool) (stri
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.queueLoadErr != nil {
-		return "", a.queueLoadErr
+	if err := a.recoverQueueLocked(); err != nil {
+		return "", err
 	}
 	turn := queuedTurn{QueuedTurn: QueuedTurn{ID: requestID, Text: text, State: "pending"}, complete: complete}
 	a.followups = append(a.followups, turn)
@@ -84,6 +84,9 @@ func (f *Swarm) QueueTurn(id, text string, complete func(QueuedTurn) bool) (stri
 func (a *Agent) QueuedTurns() []QueuedTurn {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if err := a.recoverQueueLocked(); err != nil {
+		return nil
+	}
 	out := make([]QueuedTurn, 0, len(a.followups))
 	for _, turn := range a.followups {
 		out = append(out, turn.QueuedTurn)
@@ -155,30 +158,40 @@ func (a *Agent) loadQueue() error {
 			return errors.New("swarm: invalid queue state")
 		}
 	}
-	// The event log can contain a completion written just before a parent crash.
-	// Recover that result, but never infer safe replay from a missing event.
-	var events []Event
 	for _, turn := range saved.Turns {
-		if turn.State == "dispatched" {
-			events, err = ReadEventLog(a.EventLogPath)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("swarm queue recovery: %w", err)
-			}
-			break
-		}
-	}
-	for _, turn := range saved.Turns {
-		if turn.State == "dispatched" {
-			turn.State = "interrupted"
-			turn.Error = "completion unknown after interruption, inspect the transcript before explicitly retrying"
-			for _, ev := range events {
-				id, _ := ev.Data["request_id"].(string)
-				if id == turn.ID && ev.Type == "turn_end" {
-					finishQueuedTurn(&turn, ev)
-				}
-			}
-		}
 		a.followups = append(a.followups, queuedTurn{QueuedTurn: turn})
+		a.needsQueueRecovery = a.needsQueueRecovery || turn.State == "dispatched"
+	}
+	return nil
+}
+
+// recoverQueueLocked reconciles only turns loaded from disk, never live
+// dispatches. A missing completion must not put a turn back in the queue.
+// Call with a.mu held or before publishing the agent.
+func (a *Agent) recoverQueueLocked() error {
+	if !a.needsQueueRecovery {
+		return a.queueLoadErr
+	}
+	a.needsQueueRecovery = false
+	events, err := ReadEventLog(a.EventLogPath)
+	if err != nil {
+		a.queueLoadErr = fmt.Errorf("swarm queue recovery: %w", err)
+		a.lastErr = a.queueLoadErr
+		return a.queueLoadErr
+	}
+	for i := range a.followups {
+		turn := &a.followups[i].QueuedTurn
+		if turn.State != "dispatched" {
+			continue
+		}
+		turn.State = "interrupted"
+		turn.Error = "completion unknown after interruption, inspect the transcript before explicitly retrying"
+		for _, ev := range events {
+			id, _ := ev.Data["request_id"].(string)
+			if id == turn.ID && ev.Type == "turn_end" {
+				finishQueuedTurn(turn, ev)
+			}
+		}
 	}
 	return nil
 }
