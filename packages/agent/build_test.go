@@ -578,6 +578,47 @@ func TestInteractiveLoginUsesLoggedInCustomProvider(t *testing.T) {
 	}
 }
 
+func TestResolveRejectsUnresolvedConfiguredBaseURL(t *testing.T) {
+	t.Setenv("ZOT_HOME", t.TempDir())
+	t.Setenv("ZOT_TEST_PROXY_URL", "")
+	if err := os.WriteFile(UserModelsPath(), []byte(`{
+		"providers": {
+			"unavailable-proxy": {"baseUrl": "${ZOT_TEST_PROXY_URL}", "models": [{"id": "fast"}]},
+			"anthropic": {"models": [{"id": "claude-sonnet-4-5", "baseUrl": "${ZOT_TEST_PROXY_URL}"}]}
+		}
+	}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	emptyPath := filepath.Join(t.TempDir(), "empty.json")
+	if err := os.WriteFile(emptyPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	LoadUserModels()
+	t.Cleanup(func() {
+		provider.LoadUserModels(emptyPath)
+		provider.SetLiveModels(nil)
+	})
+	for _, args := range []Args{
+		{Provider: "unavailable-proxy", Model: "fast"},
+		{Provider: "anthropic", Model: "claude-sonnet-4-5"},
+	} {
+		args.inheritedCredential = "synthetic-key"
+		if _, err := Resolve(args, true); err == nil || !strings.Contains(err.Error(), "baseUrl: environment variable ZOT_TEST_PROXY_URL") {
+			t.Errorf("Resolve(%s/%s) = %v, want unresolved baseUrl error", args.Provider, args.Model, err)
+		}
+	}
+
+	t.Setenv("ZOT_TEST_PROXY_URL", "http://127.0.0.1:49152/v1")
+	LoadUserModels()
+	r, err := Resolve(Args{Provider: "unavailable-proxy", Model: "fast", inheritedCredential: "synthetic-key"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.BaseURL != "http://127.0.0.1:49152/v1" {
+		t.Errorf("BaseURL after reload = %q, want injected proxy URL", r.BaseURL)
+	}
+}
+
 func TestResolveCustomProviderModelBaseURLBeatsProviderBaseURL(t *testing.T) {
 	t.Setenv("ZOT_HOME", t.TempDir())
 	t.Setenv("MY_COMPANY_API_KEY", "test-key")

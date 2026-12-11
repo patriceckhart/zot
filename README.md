@@ -452,7 +452,7 @@ When the sandbox is on (see `/jail`), filesystem tools refuse paths outside the 
 
 ### Shell execution timeout
 
-Set an optional maximum execution time in seconds in `$ZOT_HOME/config.json`:
+Set an optional default execution timeout in seconds in `$ZOT_HOME/config.json`:
 
 ```json
 {
@@ -460,9 +460,9 @@ Set an optional maximum execution time in seconds in `$ZOT_HOME/config.json`:
 }
 ```
 
-Restart zot after editing this setting. Omitted or `0` means unlimited. Positive integers up to 9223372036 are accepted. Negative, fractional, and overflowing values are rejected. The limit applies to the built-in `bash` and optional `powershell` tools, including shell calls from codemode and subagents, interactive `!` commands, and .zot agent shell pre-hooks. Continuous workers use their own config.
+Restart zot after editing this setting. Omitted or `0` means no default timeout. Positive integers up to 9223372036 are accepted. Negative, fractional, and overflowing settings are rejected. The default applies to the built-in `bash` and optional `powershell` tools, including shell calls from codemode and subagents, interactive `!` commands, and .zot agent shell pre-hooks. Continuous workers use their own config.
 
-A tool call's optional `timeout` argument can shorten the configured limit, but cannot extend or disable it. The execution timer starts after permission checks, not while waiting for approval. Caller cancellation and earlier caller deadlines still apply. Expired commands return an error with `timed_out` status and captured output. Other tools, MCP servers, and extension subprocesses are unaffected.
+A positive integer `timeout` argument overrides the default in either direction. An omitted or non-positive argument uses the default. The `bash` and `powershell` tool descriptions tell the agent what default is in effect. This setting is not a hard cap. The execution timer starts after permission checks, not while waiting for approval. Caller cancellation and earlier caller deadlines still apply. Expired commands return an error with `timed_out` status and captured output. Other tools, MCP servers, and extension subprocesses are unaffected.
 
 On Unix, cancellation targets the local process group. On Windows, it terminates the direct shell and bounds output draining, but does not guarantee descendant termination. Commands running inside containers or on remote hosts may continue after the local client stops. This is not a security boundary.
 
@@ -688,7 +688,7 @@ Background subagents that run alongside your main session. Each one is a separat
 
 **Session scoping** — each agent is stamped with the host session that spawned it and only shows up in that session's dashboard. Swap sessions with `/sessions` and the dashboard re-narrows accordingly. Agents from other sessions keep running in the background and reappear when you switch back.
 
-**Persistence across zot restarts** — every spawn writes a `meta.json` next to its event log and session file under `$ZOT_HOME/swarm/agents/<id>/`. On the next `zot` launch they show up in the dashboard as **detached**; press `R` (or `/swarm resume <id>`) to bring one back. Startup reads only the last 4 MiB of each large event log. Opening `/swarm` or resuming an agent loads its full log on demand, which can briefly delay that action for very large logs. The displayed transcript still retains at most 2000 lines. Resumed agents reattach to the same session and inbox socket, so the conversation continues from where it left off.
+**Persistence across zot restarts** — every spawn writes a `meta.json` next to its event log and session file under `$ZOT_HOME/swarm/agents/<id>/`. On the next `zot` launch they show up in the dashboard as **detached**; press `R` (or `/swarm resume <id>`) to bring one back. Startup reads agent metadata and saved queues, then replays only the last 4 MiB of logs for agents visible in the current session, including legacy agents without a session ID. If zot stopped with a follow-up in flight, it checks the full event log for a recorded result when you inspect or modify that agent's queue or resume the agent. Opening `/swarm` or resuming an agent loads its full log on demand, which can briefly delay that action for very large logs. The displayed transcript still retains at most 2000 lines. Resumed agents reattach to the same session and inbox socket, so the conversation continues from where it left off.
 
 **Where state lives** — everything per-agent (session file, events log, inbox socket, meta) lives under `$ZOT_HOME/swarm/agents/<id>/`. The agent's actual code edits land directly in your repo; track them with normal `git status` / `git diff`.
 

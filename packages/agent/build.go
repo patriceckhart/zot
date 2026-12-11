@@ -377,6 +377,9 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	if err := CheckProviderEnabled(provName); err != nil {
 		return Resolved{}, err
 	}
+	if err := provider.ConfiguredBaseURLError(provName, firstNonEmpty(args.Model, cfg.Model)); err != nil {
+		return Resolved{}, err
+	}
 	if !isKnownProvider(provName) {
 		if args.skipModelDiscovery {
 			return Resolved{}, fmt.Errorf("unknown provider %q", provName)
@@ -507,6 +510,9 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		if m, err := provider.FindModel("", model); err == nil && m.Provider != provName {
 			model = defaultModelForProvider(provName)
 		}
+	}
+	if err := provider.ConfiguredBaseURLError(provName, model); err != nil {
+		return Resolved{}, err
 	}
 	if !args.skipModelDiscovery && provName == provider.LMStudioProviderID && LMStudioConfigured() {
 		// Restore transient metadata when resuming a local model after restart.
@@ -660,6 +666,9 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 					fm = provider.DefaultModel
 					ferr = nil
 				}
+			}
+			if err := provider.ConfiguredBaseURLError(provName, fm.ID); err != nil {
+				return Resolved{}, err
 			}
 			fmt.Fprintf(os.Stderr,
 				"zot: model %q is not in the active catalogue; using %q instead. Pick a different model with --model or /model.\n",

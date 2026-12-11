@@ -18,13 +18,13 @@ import (
 type PowerShellTool struct {
 	CWD     string
 	Sandbox *Sandbox
-	// TimeoutSeconds caps execution time. Zero leaves execution unlimited.
+	// TimeoutSeconds is the default execution timeout. Zero means no default.
 	TimeoutSeconds int
 }
 
 func (t *PowerShellTool) Name() string { return "powershell" }
 func (t *PowerShellTool) Description() string {
-	return "Run a native PowerShell command on Windows (pwsh.exe, falling back to powershell.exe), without profiles or interactive input. stdout+stderr merged. Optional timeout in seconds."
+	return "Run a native PowerShell command on Windows (pwsh.exe, falling back to powershell.exe), without profiles or interactive input. stdout+stderr merged." + shellTimeoutDescription(t.TimeoutSeconds)
 }
 func (t *PowerShellTool) Schema() json.RawMessage       { return json.RawMessage(bashSchema) }
 func (t *PowerShellTool) OutputSchema() json.RawMessage { return json.RawMessage(shellOutputSchema) }

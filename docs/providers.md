@@ -950,6 +950,14 @@ keyless endpoint, set `"auth": "none"` on that provider in `models.json`. This
 also suppresses credentials during live model discovery. Use only with trusted
 endpoints, since requests will be unauthenticated even if a key is available.
 
+Provider-level and model-level `baseUrl` fields support `${VAR}` references,
+for example `"baseUrl": "${ALIBABA_BASE_URL}"`. zot expands them from its own
+process environment when loading `models.json`, including for discovery.
+If a variable is unset or blank, zot warns and skips the provider (including
+its models) or the individual model that contains the reference. Selecting
+that provider or model returns an error rather than falling back to another
+endpoint. Other configuration fields are not expanded.
+
 To retrieve this custom provider's key from a password manager, add a matching
 entry to `$ZOT_HOME/auth.json`:
 
