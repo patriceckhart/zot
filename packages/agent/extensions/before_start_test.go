@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/patriceckhart/zot/packages/agent/extproto"
@@ -117,6 +118,11 @@ func TestBeforeAgentStartChainsInLoadOrder(t *testing.T) {
 }
 
 func TestBeforeAgentStartMalformedResponseTimesOut(t *testing.T) {
+	// Advance deadlines only when the in-memory extension transport is idle.
+	synctest.Test(t, testBeforeAgentStartMalformedResponseTimesOut)
+}
+
+func testBeforeAgentStartMalformedResponseTimesOut(t *testing.T) {
 	hooks := &stubHooks{}
 	m := New(t.TempDir(), "", "test", "p", "m", hooks)
 	ext := addStartExtension(t, m, "bad", func(extproto.EventInterceptFromHost) string { return `{invalid` })
