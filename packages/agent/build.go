@@ -226,6 +226,10 @@ func defaultModelForProvider(prov string) string {
 		return "deepseek-v4-flash"
 	case "uberllm":
 		return "deepseek/deepseek-v4-flash"
+	case "impact-relay":
+		return "qwen3.8-27b-free"
+	case "atlascloud":
+		return "deepseek-ai/deepseek-v4-flash"
 	case "mistral":
 		return "mistral-large-latest"
 	case "zai":
@@ -267,7 +271,7 @@ func defaultModelForProvider(prov string) string {
 var knownProviders = []string{
 	"anthropic", "openai", "openai-codex", "openai-responses", "kimi", "deepseek", "google", "ollama", provider.LlamaCPPProviderID, provider.LMStudioProviderID,
 	"moonshotai", "moonshotai-cn", provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID,
-	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm",
+	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm", "impact-relay", "atlascloud",
 	"mistral", "zai",
 	"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
 	"minimax", "minimax-cn",
@@ -578,20 +582,20 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		}
 		err = nil
 	}
-	// UberLLM model IDs are vendor/model. Preserve route-qualified explicit
+	// UberLLM and Atlas Cloud model IDs are vendor/model. Preserve route-qualified explicit
 	// selections before asynchronous discovery completes; the API validates
 	// unknown IDs. Plain unknown values still fall back to the default.
-	if err != nil && provName == "uberllm" && isGatewayRoutedModelID(model) {
+	if err != nil && (provName == "uberllm" || provName == "atlascloud") && isGatewayRoutedModelID(model) {
 		resolvedModel = provider.Model{
 			Provider: provName, ID: model, DisplayName: model,
 			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
 		}
 		err = nil
 	}
-	// CloudGPU model IDs are bare names and can match another provider's
-	// catalog entry. Preserve explicit selections before asynchronous
-	// discovery completes; the API validates unknown IDs.
-	if err != nil && provName == "cloudgpu" {
+	// CloudGPU and Impact Relay model IDs are bare names and can match another
+	// provider's catalog entry. Preserve explicit selections before
+	// asynchronous discovery completes; the API validates unknown IDs.
+	if err != nil && (provName == "cloudgpu" || provName == "impact-relay") {
 		resolvedModel = provider.Model{
 			Provider: provName, ID: model, DisplayName: model,
 			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
@@ -1118,6 +1122,10 @@ func (r Resolved) NewClient() provider.Client {
 		return wrap(provider.NewCloudGPU(r.Credential, r.BaseURL))
 	case "uberllm":
 		return wrap(provider.NewUberLLM(r.Credential, r.BaseURL))
+	case "impact-relay":
+		return wrap(provider.NewImpactRelay(r.Credential, r.BaseURL))
+	case "atlascloud":
+		return wrap(provider.NewAtlasCloud(r.Credential, r.BaseURL))
 	case "zai":
 		return wrap(provider.NewZAI(r.Credential, r.BaseURL))
 	case "xiaomi":
@@ -1480,6 +1488,10 @@ func envVarName(providerID string) string {
 		return "CLOUDGPU"
 	case "uberllm":
 		return "UBERLLM"
+	case "impact-relay":
+		return "IMPACT_RELAY"
+	case "atlascloud":
+		return "ATLASCLOUD"
 	case "mistral":
 		return "MISTRAL"
 	case "zai":

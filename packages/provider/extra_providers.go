@@ -160,6 +160,18 @@ func NewUberLLM(apiKey, baseURL string) Client {
 	return NewOpenAICompat("uberllm", apiKey, baseURL, uberllmDefaultBaseURL)
 }
 
+// NewImpactRelay: Impact Relay, an OpenAI Chat Completions-compatible gateway
+// for models from several vendors addressed by bare model IDs.
+func NewImpactRelay(apiKey, baseURL string) Client {
+	return NewOpenAICompat("impact-relay", apiKey, baseURL, impactRelayDefaultBaseURL)
+}
+
+// NewAtlasCloud: Atlas Cloud, an OpenAI Chat Completions-compatible gateway
+// for models from many vendors addressed as vendor/model IDs.
+func NewAtlasCloud(apiKey, baseURL string) Client {
+	return NewOpenAICompat("atlascloud", apiKey, baseURL, atlascloudDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"
