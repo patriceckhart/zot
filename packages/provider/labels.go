@@ -63,6 +63,8 @@ func ProviderLabel(id string) string {
 		return "UberLLM"
 	case "impact-relay":
 		return "Impact Relay"
+	case "atlascloud":
+		return "Atlas Cloud"
 	case "mistral":
 		return "Mistral"
 	case "zai":

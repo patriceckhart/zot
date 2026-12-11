@@ -231,10 +231,9 @@ func (c *openaiClient) modelMetadata(id string) Model {
 	if m, err := FindModel(c.Name(), id); err == nil {
 		return m
 	}
-	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" {
-		// Bare CloudGPU and Impact Relay IDs can collide with other providers.
-		// Their metadata does not describe this endpoint's supported wire
-		// fields or limits.
+	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" {
+		// Another provider's metadata does not describe this endpoint's
+		// supported wire fields or limits.
 		return Model{
 			Provider: c.Name(), ID: id,
 			ContextWindow: customDiscoveryContextWindow,
