@@ -35,12 +35,13 @@ func DiscoverImpactRelay(ctx context.Context, baseURL string) ([]Model, error) {
 	}
 	var page struct {
 		Data []struct {
-			ID              string   `json:"id"`
-			DisplayName     string   `json:"display_name"`
-			ContextLength   int      `json:"context_length"`
-			MaxOutputTokens int      `json:"max_output_tokens"`
-			Capabilities    []string `json:"capabilities"`
-			Architecture    struct {
+			ID               string   `json:"id"`
+			DisplayName      string   `json:"display_name"`
+			ContextLength    int      `json:"context_length"`
+			MaxOutputTokens  int      `json:"max_output_tokens"`
+			Capabilities     []string `json:"capabilities"`
+			ReasoningEfforts []string `json:"reasoning_efforts"`
+			Architecture     struct {
 				InputModalities  []string `json:"input_modalities"`
 				OutputModalities []string `json:"output_modalities"`
 			} `json:"architecture"`
@@ -83,21 +84,41 @@ func DiscoverImpactRelay(ctx context.Context, baseURL string) ([]Model, error) {
 			input = append(input, "image")
 		}
 		out = append(out, Model{
-			Provider:         "impact-relay",
-			ID:               id,
-			DisplayName:      display,
-			Input:            input,
-			ContextWindow:    window,
-			MaxOutput:        output,
-			Reasoning:        slices.Contains(d.Capabilities, "reasoning"),
-			AdaptiveThinking: usesAdaptiveThinking(Model{ID: id}),
-			PriceInput:       max(d.Pricing.Input, 0),
-			PriceOutput:      max(d.Pricing.Output, 0),
-			PriceCacheRead:   max(d.Pricing.CachedInput, 0),
-			PriceCacheWrite:  max(d.Pricing.CacheWrite, 0),
-			BaseURL:          baseURL,
-			Source:           "live",
+			Provider:          "impact-relay",
+			ID:                id,
+			DisplayName:       display,
+			Input:             input,
+			ContextWindow:     window,
+			MaxOutput:         output,
+			Reasoning:         slices.Contains(d.Capabilities, "reasoning"),
+			ReasoningLevelMap: impactRelayReasoningLevels(d.ReasoningEfforts),
+			AdaptiveThinking:  usesAdaptiveThinking(Model{ID: id}),
+			PriceInput:        max(d.Pricing.Input, 0),
+			PriceOutput:       max(d.Pricing.Output, 0),
+			PriceCacheRead:    max(d.Pricing.CachedInput, 0),
+			PriceCacheWrite:   max(d.Pricing.CacheWrite, 0),
+			BaseURL:           baseURL,
+			Source:            "live",
 		})
 	}
 	return out, nil
+}
+
+// A supplied list limits the selectable levels. Preserve the advertised wire
+// spelling because zot's canonical level can differ from it (e.g. "minimal").
+func impactRelayReasoningLevels(efforts []string) map[string]string {
+	if efforts == nil {
+		return nil
+	}
+	levels := make(map[string]string, len(reasoningLevelOrder)-1)
+	for _, level := range reasoningLevelOrder[1:] {
+		levels[level] = ""
+	}
+	for _, effort := range efforts {
+		level := NormalizeReasoning(effort)
+		if _, known := levels[level]; known {
+			levels[level] = strings.TrimSpace(effort)
+		}
+	}
+	return levels
 }

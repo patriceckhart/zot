@@ -354,6 +354,10 @@ func (c *openaiClient) buildRequest(req Request) (*oaiRequest, error) {
 		} else if miniMaxTextID(m) == "minimax-m3" {
 			effort = "" // M3 does not implement Flash's effort control.
 		}
+		if advertised, ok := m.ReasoningLevelMap[reasoning]; c.Name() == "impact-relay" && ok {
+			// Use the wire value for the selected level, even after clamping.
+			effort = advertised
+		}
 		if effort != "" {
 			out.ReasoningEffort = effort
 		}

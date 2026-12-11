@@ -13,7 +13,7 @@ import (
 func TestDiscoverImpactRelayMapsChatModels(t *testing.T) {
 	const body = `{"object":"list","data":[
 		{"id":"glm-5.4","display_name":"GLM 5.4","object":"model","owned_by":"zai","context_length":1000000,"max_output_tokens":128000,
-		 "capabilities":["reasoning","tools"],"reasoning_efforts":["low","high","max"],
+		 "capabilities":["reasoning","tools"],"reasoning_efforts":["minimal","low","high","max","unknown"],
 		 "pricing":{"input":0.5,"output":1.6,"cached_input":0.1,"cache_write":0.5,"unit":"usd_per_1m_tokens"},
 		 "architecture":{"input_modalities":["text"],"output_modalities":["text"]},
 		 "pricing_per_token":{"prompt":"0.0000005","completion":"0.0000016","currency":"USD"}},
@@ -68,6 +68,20 @@ func TestDiscoverImpactRelayMapsChatModels(t *testing.T) {
 	SetLiveModels(models)
 	t.Cleanup(func() { SetLiveModels(nil) })
 	client := NewImpactRelay("test-key", srv.URL+"/v1").(*openaiClient)
+	if got := AvailableReasoningLevels(glm); !slices.Equal(got, []string{"", "minimum", "low", "high", "max"}) {
+		t.Errorf("GLM reasoning levels = %q", got)
+	}
+	for _, tc := range []struct{ requested, want string }{
+		{"max", "max"}, {"medium", "high"}, {"minimum", "minimal"}, {"off", ""},
+	} {
+		wire, err := client.buildRequest(Request{Model: glm.ID, Reasoning: tc.requested})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if wire.ReasoningEffort != tc.want {
+			t.Errorf("GLM reasoning %q sent %q, want %q", tc.requested, wire.ReasoningEffort, tc.want)
+		}
+	}
 	wire, err := client.buildRequest(Request{Model: kimi.ID, Reasoning: "high"})
 	if err != nil {
 		t.Fatal(err)

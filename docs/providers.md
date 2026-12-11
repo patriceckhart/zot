@@ -620,6 +620,8 @@ published context/output limits, vision, reasoning, and token prices
 (including published cache-read and cache-write rates). If the shared catalog
 cache has no Impact Relay models, discovery runs even while that cache is
 fresh. The list rejects an invalid key, so `/login` reports a mistyped key.
+When a model publishes its reasoning efforts, zot shows the supported levels
+and maps unsupported requests to the nearest supported level.
 
 Explicit and saved model IDs are preserved before discovery finishes and are
 validated by the API. Without catalog metadata, requests use a conservative
