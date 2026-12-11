@@ -184,6 +184,7 @@ func (c *Credentials) migrateRenamedProviders() {
 
 // SetAPIKey replaces the API key for provider and saves to disk.
 func (s *Store) SetAPIKey(provider, key string) error {
+	provider = CurrentProviderID(provider)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, err := s.loadLocked()
@@ -266,6 +267,7 @@ func (s *Store) SetOAuth(provider string, tok OAuthToken) error {
 
 // Clear removes all credentials for provider.
 func (s *Store) Clear(provider string) error {
+	provider = CurrentProviderID(provider)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, err := s.loadLocked()
@@ -287,6 +289,7 @@ func (s *Store) Clear(provider string) error {
 
 // ClearAPIKey removes only the API key for provider, preserving any OAuth token.
 func (s *Store) ClearAPIKey(provider string) error {
+	provider = CurrentProviderID(provider)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c, err := s.loadLocked()

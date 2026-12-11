@@ -345,6 +345,8 @@ show instructions and should be configured with environment variables.
 | Runcrate | `RUNCRATE_API_KEY` | `runcrate` |
 | CloudGPU | `CLOUDGPU_API_KEY` | `cloudgpu` |
 | MartLLM | `MARTLLM_API_KEY` | `martllm` |
+| Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
+| Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -403,10 +405,11 @@ switching to a different model. Cloud discovery is asynchronous, so one-shot
 model-list exports may not include newly discovered models yet.
 
 MiniMax defaults to `MiniMax-M3.1-Flash` in both direct regions, with
-`MiniMax-M3` as the other ordinary text choice. Saved legacy model IDs and
-explicit `models.json` entries still resolve. Flash always uses adaptive
-thinking: its effort levels are `low`, `medium`, `high`, `xhigh`, and `max`;
-an off or unset setting uses `max`, subject to explicit `reasoningLevelMap`
+`MiniMax-M4` and `MiniMax-M3` also available. Saved legacy model IDs and
+explicit `models.json` entries still resolve. Flash and direct M4 always use
+adaptive thinking with effort levels `low`, `medium`, `high`, `xhigh`, and
+`max`.
+An off or unset setting uses `max`, subject to explicit `reasoningLevelMap`
 overrides. M3 retains its separate on/off behavior. MiniMax thinking blocks
 are preserved for MiniMax replay, but omitted when switching to OpenAI
 Responses, Codex, or Gemini because their reasoning metadata is incompatible.
@@ -602,12 +605,63 @@ list, so a mistyped key is reported by the first request rather than by
 Explicit and saved `vendor/model` IDs are preserved before discovery finishes
 and are validated by the API. Without catalog metadata, requests use a
 conservative 4,096-token output limit. Keys come from
-https://martllm.com/signup?ref=agent:zot, and per-model prices are listed at
-https://martllm.com/models?ref=agent:zot.
+https://martllm.com/signup, and per-model prices are listed at
+https://martllm.com/models.
 
 ```bash
 export MARTLLM_API_KEY=...
 zot --provider martllm --model anthropic/claude-sonnet-4.6
+```
+
+## Impact Relay
+
+Use `IMPACT_RELAY_API_KEY` or `/login` with provider `impact-relay`. Impact
+Relay is an OpenAI-compatible gateway at `https://api.impact-relay.com/v1`
+with GPT, Claude, Gemini, Grok and other models, paid per token from one
+balance. Model IDs are bare names such as `claude-sonnet-5-5`, and the offline
+default is the zero-priced `qwen3.8-27b-free`.
+
+Impact Relay's model list is public. When an Impact Relay key is configured,
+catalog discovery adds its tool-capable chat models to `/model`, including
+published context/output limits, vision, reasoning, and token prices
+(including published cache-read and cache-write rates). If the shared catalog
+cache has no Impact Relay models, discovery runs even while that cache is
+fresh. The list rejects an invalid key, so `/login` reports a mistyped key.
+When a model publishes its reasoning efforts, zot shows the supported levels
+and maps unsupported requests to the nearest supported level.
+
+Explicit and saved model IDs are preserved before discovery finishes and are
+validated by the API. Without catalog metadata, requests use a conservative
+4,096-token output limit. Keys come from https://impact-relay.com/api-keys,
+and per-model prices are listed at https://impact-relay.com/models.
+
+```bash
+export IMPACT_RELAY_API_KEY=...
+zot --provider impact-relay --model claude-sonnet-5-5
+```
+
+## Atlas Cloud
+
+Use `ATLASCLOUD_API_KEY` or `/login` with provider `atlascloud`. Atlas Cloud is
+an OpenAI-compatible gateway at `https://api.atlascloud.ai/v1` with models from
+DeepSeek, Qwen, GLM, Kimi, Anthropic, Google, OpenAI and others. Model IDs are
+`vendor/model`, and the offline default is `deepseek-ai/deepseek-v4-flash`.
+
+Atlas Cloud's model list requires a key. When a key is configured, catalog
+discovery adds its text-output chat models to `/model`, including published
+context/output limits, vision, reasoning, and token prices (including cache-read
+and cache-write rates). Image-generation entries are excluded. The catalog is
+refreshed independently of the shared cache and kept in memory only. The key
+probe uses the same list, so a mistyped key is reported by `/login`.
+
+Explicit and saved `vendor/model` IDs are preserved before discovery finishes
+and are validated by the API. Without catalog metadata, requests use a
+conservative 4,096-token output limit. Keys come from
+https://console.atlascloud.ai/api-keys.
+
+```bash
+export ATLASCLOUD_API_KEY=...
+zot --provider atlascloud --model deepseek-ai/deepseek-v4-flash
 ```
 
 ## Local LM Studio server

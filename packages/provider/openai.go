@@ -231,16 +231,16 @@ func (c *openaiClient) modelMetadata(id string) Model {
 	if m, err := FindModel(c.Name(), id); err == nil {
 		return m
 	}
-	if c.Name() == "cloudgpu" {
-		// Bare CloudGPU IDs can collide with other providers. Their metadata
-		// does not describe this endpoint's supported wire fields or limits.
+	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" {
+		// Another provider's metadata does not describe this endpoint's
+		// supported wire fields or limits.
 		return Model{
 			Provider: c.Name(), ID: id,
 			ContextWindow: customDiscoveryContextWindow,
 			MaxOutput:     customDiscoveryMaxOutput,
 		}
 	}
-	if m, err := FindModel("", id); err == nil {
+	if m, err := FindModel("", id); err == nil && !directMiniMaxM4(m) {
 		return m
 	}
 	// Unknown local/custom models retain the shared client's defaults.
@@ -348,10 +348,14 @@ func (c *openaiClient) buildRequest(req Request) (*oaiRequest, error) {
 			// The advertised wire value is minimal, not zot's UI spelling.
 			effort = "minimal"
 		}
-		if miniMaxFlash(m) {
+		if miniMaxEffortModel(m) {
 			effort = reasoning // Preserve xhigh/max; Flash does not accept none.
 		} else if miniMaxTextID(m) == "minimax-m3" {
 			effort = "" // M3 does not implement Flash's effort control.
+		}
+		if advertised, ok := m.ReasoningLevelMap[reasoning]; c.Name() == "impact-relay" && ok {
+			// Use the wire value for the selected level, even after clamping.
+			effort = advertised
 		}
 		if effort != "" {
 			out.ReasoningEffort = effort

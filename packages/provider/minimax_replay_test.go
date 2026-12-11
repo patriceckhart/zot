@@ -11,7 +11,7 @@ import (
 )
 
 func TestMiniMaxAnthropicThinkingReplayHTTP(t *testing.T) {
-	for _, id := range []string{"MiniMax-M3.1-Flash", "MiniMax-M3"} {
+	for _, id := range []string{"MiniMax-M3.1-Flash", "MiniMax-M3", "MiniMax-M4"} {
 		t.Run(id, func(t *testing.T) {
 			requests := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
