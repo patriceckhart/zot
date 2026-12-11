@@ -135,6 +135,23 @@ func TestMiniMaxEffortHTTP(t *testing.T) {
 	}
 }
 
+func TestMiniMaxM4DoesNotBorrowDirectMetadata(t *testing.T) {
+	req := Request{Model: "MiniMax-M4", Reasoning: "off"}
+	baseURL := "https://example.invalid"
+	anthropic := NewAnthropicCompat("custom", "test-key", baseURL).(*anthropicClient)
+	if _, err := anthropic.buildRequest(req); err == nil {
+		t.Error("Anthropic-compatible client accepted M4 without provider metadata")
+	}
+	openai := NewOpenAICompat("custom", "test-key", baseURL, "").(*openaiClient)
+	wire, err := openai.buildRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wire.ReasoningEffort != "" || wire.MaxCompletionTok != nil {
+		t.Error("OpenAI-compatible client borrowed direct M4 reasoning metadata")
+	}
+}
+
 func TestMiniMaxM3AndLegacyThinking(t *testing.T) {
 	c := NewAnthropicCompat("minimax", "test-key", "http://localhost").(*anthropicClient)
 	for _, effort := range []string{"", "high"} {

@@ -240,7 +240,7 @@ func (c *openaiClient) modelMetadata(id string) Model {
 			MaxOutput:     customDiscoveryMaxOutput,
 		}
 	}
-	if m, err := FindModel("", id); err == nil {
+	if m, err := FindModel("", id); err == nil && !directMiniMaxM4(m) {
 		return m
 	}
 	// Unknown local/custom models retain the shared client's defaults.
