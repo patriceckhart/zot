@@ -96,7 +96,7 @@ func TestDiscoverSelectedModelsAdapters(t *testing.T) {
 		{"gondola", "/v1/models", "", `{"data":[{"id":"synthetic-chat","modality":"text","endpoint":"/v1/chat/completions"}]}`, true},
 		{"runcrate", "/v1/models", "", `{"data":[{"id":"synthetic-chat","input_modalities":["text"],"output_modalities":["text"],"supported_features":["tools"]}]}`, true},
 		{"cloudgpu", "/v1/models", "", `{"data":[{"id":"synthetic-chat"}]}`, true},
-		{"uberllm", "/v1/models", "", `{"data":[{"id":"synthetic-chat","input_modalities":["text"],"output_modalities":["text"],"supports_tools":true}]}`, true},
+		{"martllm", "/v1/models", "", `{"data":[{"id":"synthetic-chat","input_modalities":["text"],"output_modalities":["text"],"supports_tools":true}]}`, true},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			var calls atomic.Int32

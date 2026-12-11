@@ -148,7 +148,38 @@ func (s *Store) loadLocked() (Credentials, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, fmt.Errorf("parse %s: %w", s.path, err)
 	}
+	c.migrateRenamedProviders()
 	return c, nil
+}
+
+// renamedProviders maps a provider's former id to its current id.
+var renamedProviders = map[string]string{
+	"uberllm": "martllm", // UberLLM renamed itself to MartLLM; same keys.
+}
+
+// CurrentProviderID returns the current id for a renamed provider and
+// returns any other name unchanged.
+func CurrentProviderID(provider string) string {
+	if cur, ok := renamedProviders[provider]; ok {
+		return cur
+	}
+	return provider
+}
+
+// migrateRenamedProviders moves credentials saved under a former provider
+// id to the current id, unless the current id already has its own. The
+// next save writes them under the current id only.
+func (c *Credentials) migrateRenamedProviders() {
+	for old, cur := range renamedProviders {
+		p, ok := c.AdditionalAPIKeyCreds[old]
+		if !ok {
+			continue
+		}
+		delete(c.AdditionalAPIKeyCreds, old)
+		if _, exists := c.AdditionalAPIKeyCreds[cur]; !exists {
+			c.AdditionalAPIKeyCreds[cur] = p
+		}
+	}
 }
 
 // SetAPIKey replaces the API key for provider and saves to disk.

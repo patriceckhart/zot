@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -31,6 +32,9 @@ func LoadCache(path string) (ModelCache, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, err
 	}
+	// Entries saved under UberLLM's former provider id are dropped. The next
+	// refresh lists the same models again under "martllm".
+	c.Models = slices.DeleteFunc(c.Models, func(m Model) bool { return m.Provider == "uberllm" })
 	for i := range c.Models {
 		if c.Models[i].Source == "" {
 			c.Models[i].Source = "cache"

@@ -52,3 +52,47 @@ func TestStoreAdditionalAPIKeyClear(t *testing.T) {
 		t.Fatalf("additional creds not cleared: %+v", creds.AdditionalAPIKeyCreds)
 	}
 }
+
+// UberLLM renamed itself to MartLLM. A key saved under the former id is used
+// as the martllm key, and is dropped when martllm already has its own.
+func TestStoreMigratesRenamedProvider(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "auth.json"))
+	if err := store.SetAPIKey("uberllm", "old-key"); err != nil {
+		t.Fatal(err)
+	}
+	creds, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.Has("uberllm") || creds.AdditionalAPIKeyCreds["martllm"].APIKey != "old-key" {
+		t.Fatalf("uberllm key not moved to martllm: %+v", creds.AdditionalAPIKeyCreds)
+	}
+	if err := store.SetAPIKey("groq", "gsk_test"); err != nil {
+		t.Fatal(err)
+	}
+	creds, err = store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.AdditionalAPIKeyCreds["martllm"].APIKey != "old-key" {
+		t.Fatalf("migrated key lost on save: %+v", creds.AdditionalAPIKeyCreds)
+	}
+
+	both := NewStore(filepath.Join(t.TempDir(), "auth.json"))
+	if err := both.SetAPIKey("martllm", "new-key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := both.SetAPIKey("uberllm", "old-key"); err != nil {
+		t.Fatal(err)
+	}
+	creds, err = both.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.Has("uberllm") || creds.AdditionalAPIKeyCreds["martllm"].APIKey != "new-key" {
+		t.Fatalf("martllm key was replaced by the former id's key: %+v", creds.AdditionalAPIKeyCreds)
+	}
+	if CurrentProviderID("uberllm") != "martllm" || CurrentProviderID("groq") != "groq" || !SupportsAPIKeyLogin("uberllm") {
+		t.Fatal("renamed provider id is not accepted for login")
+	}
+}

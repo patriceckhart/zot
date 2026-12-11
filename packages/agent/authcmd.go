@@ -77,7 +77,7 @@ func runAuthCommand(rawArgs []string) (bool, error) {
 	if err := manager.LoginAPIKey(ctx, opts.provider, key); err != nil {
 		return true, err
 	}
-	_, err = fmt.Fprintf(os.Stdout, "saved API key for %s\n", opts.provider)
+	_, err = fmt.Fprintf(os.Stdout, "saved API key for %s\n", auth.CurrentProviderID(opts.provider))
 	return true, err
 }
 

@@ -6,11 +6,12 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"testing"
 )
 
-func TestDiscoverUberLLMMapsChatModels(t *testing.T) {
+func TestDiscoverMartLLMMapsChatModels(t *testing.T) {
 	const body = `{"object":"list","data":[
 		{"id":"z-ai/glm-5.3","display_name":"GLM 5.3","type":"chat","available":true,"input_modalities":["text"],"output_modalities":["text"],
 		 "context_length":200000,"max_output_tokens":131072,"supports_tools":true,"supports_reasoning":true,
@@ -39,7 +40,7 @@ func TestDiscoverUberLLMMapsChatModels(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	models, err := DiscoverUberLLM(context.Background(), srv.URL+"/v1/")
+	models, err := DiscoverMartLLM(context.Background(), srv.URL+"/v1/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestDiscoverUberLLMMapsChatModels(t *testing.T) {
 	}
 
 	glm := models[0]
-	if glm.Provider != "uberllm" || glm.ID != "z-ai/glm-5.3" || glm.DisplayName != "GLM 5.3" ||
+	if glm.Provider != "martllm" || glm.ID != "z-ai/glm-5.3" || glm.DisplayName != "GLM 5.3" ||
 		glm.ContextWindow != 200000 || glm.MaxOutput != 131072 || !glm.Reasoning ||
 		glm.PriceInput != 0.5 || glm.PriceOutput != 2.2 ||
 		glm.BaseURL != srv.URL+"/v1" || glm.Source != "live" || !slices.Equal(glm.Input, []string{"text"}) {
@@ -65,7 +66,7 @@ func TestDiscoverUberLLMMapsChatModels(t *testing.T) {
 
 	SetLiveModels(models)
 	t.Cleanup(func() { SetLiveModels(nil) })
-	client := NewUberLLM("test-key", srv.URL+"/v1").(*openaiClient)
+	client := NewMartLLM("test-key", srv.URL+"/v1").(*openaiClient)
 	wire, err := client.buildRequest(Request{Model: kimi.ID, Reasoning: "high"})
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +76,7 @@ func TestDiscoverUberLLMMapsChatModels(t *testing.T) {
 	}
 }
 
-func TestDiscoverUberLLMCachePricing(t *testing.T) {
+func TestDiscoverMartLLMCachePricing(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		pricing string
@@ -91,7 +92,7 @@ func TestDiscoverUberLLMCachePricing(t *testing.T) {
 				fmt.Fprintf(w, `{"data":[{"id":"vendor/model","input_modalities":["text"],"output_modalities":["text"],"supports_tools":true,"pricing":{%s}}]}`, tc.pricing)
 			}))
 			defer srv.Close()
-			models, err := DiscoverUberLLM(context.Background(), srv.URL)
+			models, err := DiscoverMartLLM(context.Background(), srv.URL)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -111,13 +112,13 @@ func TestDiscoverUberLLMCachePricing(t *testing.T) {
 	}
 }
 
-func TestDiscoverUberLLMReplacesSeed(t *testing.T) {
+func TestDiscoverMartLLMReplacesSeed(t *testing.T) {
 	SetLiveModels([]Model{{
-		Provider: "uberllm", ID: "deepseek/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash",
+		Provider: "martllm", ID: "deepseek/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash",
 		ContextWindow: 524288, MaxOutput: 65536, PriceInput: 0.2, Source: "live",
 	}})
 	t.Cleanup(func() { SetLiveModels(nil) })
-	m, err := FindModel("uberllm", "deepseek/deepseek-v4-flash")
+	m, err := FindModel("martllm", "deepseek/deepseek-v4-flash")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestDiscoverUberLLMReplacesSeed(t *testing.T) {
 	}
 }
 
-func TestDiscoverUberLLMErrors(t *testing.T) {
+func TestDiscoverMartLLMErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		status int
@@ -142,9 +143,29 @@ func TestDiscoverUberLLMErrors(t *testing.T) {
 				fmt.Fprint(w, tc.body)
 			}))
 			defer srv.Close()
-			if _, err := DiscoverUberLLM(context.Background(), srv.URL); err == nil {
+			if _, err := DiscoverMartLLM(context.Background(), srv.URL); err == nil {
 				t.Fatal("expected discovery error")
 			}
 		})
+	}
+}
+
+func TestUberLLMNamesMapToMartLLM(t *testing.T) {
+	if NewUberLLM("test-key", "").Name() != "martllm" || ProviderLabel("uberllm") != "MartLLM" {
+		t.Error("former UberLLM names do not map to MartLLM")
+	}
+	path := filepath.Join(t.TempDir(), "models.json")
+	if err := SaveCache(path, ModelCache{Models: []Model{
+		{Provider: "uberllm", ID: "z-ai/glm-5.3", BaseURL: "https://api.uberllm.dev/v1"},
+		{Provider: "openai", ID: "cached-model"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadCache(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Models) != 1 || c.Models[0].Provider != "openai" {
+		t.Errorf("cached models = %+v, want entries under the former uberllm id dropped", c.Models)
 	}
 }

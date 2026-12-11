@@ -89,6 +89,7 @@ func (m *Manager) LoginAPIKey(ctx context.Context, provider, key string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	provider = CurrentProviderID(provider)
 	key = strings.TrimSpace(key)
 	err := validateAPIKeyInput(provider, key)
 	if err == nil {
@@ -131,6 +132,7 @@ func validateAPIKeyInput(provider, key string) error {
 
 // StartAPIKey launches the browser-based API-key login flow.
 func (m *Manager) StartAPIKey(provider string) (string, error) {
+	provider = CurrentProviderID(provider)
 	if !isKnownAPIKeyProvider(provider) {
 		return "", errors.New(apiKeyProviderMessage())
 	}

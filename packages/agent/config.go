@@ -276,6 +276,12 @@ func LoadConfig() (Config, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, fmt.Errorf("parse config: %w", err)
 	}
+	// A config saved under a renamed provider's former id resolves to the
+	// current id, so startup repair does not reset it as unknown.
+	c.Provider = auth.CurrentProviderID(c.Provider)
+	for i := range c.QuickModelShortcuts {
+		c.QuickModelShortcuts[i].Provider = auth.CurrentProviderID(c.QuickModelShortcuts[i].Provider)
+	}
 	if err := c.Codemode.Validate(); err != nil {
 		return c, err
 	}
@@ -547,8 +553,10 @@ func resolveCredentialFull(ctx context.Context, provider, explicit string, comma
 		if v := os.Getenv("CLOUDGPU_API_KEY"); v != "" {
 			return v, "apikey", "", nil
 		}
-	case "uberllm":
-		if v := os.Getenv("UBERLLM_API_KEY"); v != "" {
+	case "martllm":
+		// UBERLLM_API_KEY is the variable from before UberLLM renamed itself
+		// to MartLLM; the same keys work on both hosts.
+		if v := firstNonEmpty(os.Getenv("MARTLLM_API_KEY"), os.Getenv("UBERLLM_API_KEY")); v != "" {
 			return v, "apikey", "", nil
 		}
 	case "mistral":

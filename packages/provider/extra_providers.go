@@ -154,11 +154,16 @@ func NewCloudGPU(apiKey, baseURL string) Client {
 	return NewOpenAICompat("cloudgpu", apiKey, baseURL, cloudgpuDefaultBaseURL)
 }
 
-// NewUberLLM: UberLLM, an OpenAI Chat Completions-compatible gateway for
+// NewMartLLM: MartLLM, an OpenAI Chat Completions-compatible gateway for
 // models from many vendors addressed as vendor/model IDs.
-func NewUberLLM(apiKey, baseURL string) Client {
-	return NewOpenAICompat("uberllm", apiKey, baseURL, uberllmDefaultBaseURL)
+func NewMartLLM(apiKey, baseURL string) Client {
+	return NewOpenAICompat("martllm", apiKey, baseURL, martllmDefaultBaseURL)
 }
+
+// NewUberLLM is the former name of NewMartLLM.
+//
+// Deprecated: UberLLM renamed itself to MartLLM. Use NewMartLLM.
+func NewUberLLM(apiKey, baseURL string) Client { return NewMartLLM(apiKey, baseURL) }
 
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
