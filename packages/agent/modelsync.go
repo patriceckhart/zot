@@ -111,13 +111,9 @@ func ValidateAndRepairConfig() {
 			// Gateway providers can serve routed model ids like
 			// "deepseek/deepseek-v4-flash" even when the local catalog does not
 			// know them. Preserve only routed ids; plain typos are still repaired.
-			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "uberllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
-				// Local discovery is transient. Preserve the selected LM Studio
-				// or discovery-enabled custom provider ID even if another
-				// provider has an identically named model. Routed gateway,
-				// Runcrate, UberLLM, and Atlas Cloud IDs are also valid without a catalog
-				// entry. Cheaper Inference, Opper, CloudGPU, and Impact Relay
-				// use plain IDs, which must survive until discovery finishes.
+			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
+				// Keep these selections even when discovery has not populated
+				// the provider's catalog yet.
 			} else if m, err := provider.FindModel("", cfg.Model); err == nil {
 				fix := defaultModelForProvider(cfg.Provider)
 				fmt.Fprintf(os.Stderr,
@@ -351,11 +347,11 @@ func refreshModels() {
 		}
 	}
 
-	// A fresh shared cache may predate UberLLM login. Discover its public
+	// A fresh shared cache may predate MartLLM login. Discover its public
 	// catalog when missing, without refreshing unrelated providers or their TTL.
-	if !cacheFresh || !slices.ContainsFunc(cached.Models, func(m provider.Model) bool { return m.Provider == "uberllm" }) {
-		if _, _, err := resolveCredentialForBackground(ctx, "uberllm"); err == nil {
-			if live, err := provider.DiscoverUberLLM(ctx, ""); err == nil {
+	if !cacheFresh || !slices.ContainsFunc(cached.Models, func(m provider.Model) bool { return m.Provider == "martllm" }) {
+		if _, _, err := resolveCredentialForBackground(ctx, "martllm"); err == nil {
+			if live, err := provider.DiscoverMartLLM(ctx, ""); err == nil {
 				all = append(all, live...)
 			}
 		}

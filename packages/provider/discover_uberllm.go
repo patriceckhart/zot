@@ -11,13 +11,20 @@ import (
 	"time"
 )
 
-// DiscoverUberLLM lists tool-capable chat models from UberLLM's public
-// catalog. Models marked unavailable and non-text outputs are excluded.
-// UberLLM reports input, output, cache-read, and cache-write prices in USD
-// per 1M tokens.
+// DiscoverUberLLM is the former name of DiscoverMartLLM.
+//
+// Deprecated: UberLLM renamed itself to MartLLM. Use DiscoverMartLLM.
 func DiscoverUberLLM(ctx context.Context, baseURL string) ([]Model, error) {
+	return DiscoverMartLLM(ctx, baseURL)
+}
+
+// DiscoverMartLLM lists tool-capable chat models from MartLLM's public
+// catalog. Models marked unavailable and non-text outputs are excluded.
+// MartLLM reports input, output, cache-read, and cache-write prices in USD
+// per 1M tokens.
+func DiscoverMartLLM(ctx context.Context, baseURL string) ([]Model, error) {
 	if baseURL == "" {
-		baseURL = uberllmDefaultBaseURL
+		baseURL = martllmDefaultBaseURL
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
 	client := &http.Client{Timeout: 15 * time.Second}
@@ -27,11 +34,11 @@ func DiscoverUberLLM(ctx context.Context, baseURL string) ([]Model, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("uberllm discover: %w", err)
+		return nil, fmt.Errorf("martllm discover: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("uberllm discover http %d", resp.StatusCode)
+		return nil, fmt.Errorf("martllm discover http %d", resp.StatusCode)
 	}
 	var page struct {
 		Data []struct {
@@ -54,10 +61,10 @@ func DiscoverUberLLM(ctx context.Context, baseURL string) ([]Model, error) {
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&page); err != nil {
-		return nil, fmt.Errorf("uberllm discover parse: %w", err)
+		return nil, fmt.Errorf("martllm discover parse: %w", err)
 	}
 	if page.Data == nil {
-		return nil, fmt.Errorf("uberllm discover response is missing data")
+		return nil, fmt.Errorf("martllm discover response is missing data")
 	}
 	out := make([]Model, 0, len(page.Data))
 	seen := make(map[string]bool)
@@ -85,7 +92,7 @@ func DiscoverUberLLM(ctx context.Context, baseURL string) ([]Model, error) {
 			input = append(input, "image")
 		}
 		out = append(out, Model{
-			Provider:         "uberllm",
+			Provider:         "martllm",
 			ID:               id,
 			DisplayName:      display,
 			Input:            input,

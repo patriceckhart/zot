@@ -224,7 +224,7 @@ func defaultModelForProvider(prov string) string {
 		return "deepseek-ai/DeepSeek-V4.1-Flash"
 	case "cloudgpu":
 		return "deepseek-v4-flash"
-	case "uberllm":
+	case "martllm":
 		return "deepseek/deepseek-v4-flash"
 	case "impact-relay":
 		return "qwen3.8-27b-free"
@@ -271,7 +271,7 @@ func defaultModelForProvider(prov string) string {
 var knownProviders = []string{
 	"anthropic", "openai", "openai-codex", "openai-responses", "kimi", "deepseek", "google", "ollama", provider.LlamaCPPProviderID, provider.LMStudioProviderID,
 	"moonshotai", "moonshotai-cn", provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID,
-	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "uberllm", "impact-relay", "atlascloud",
+	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "martllm", "impact-relay", "atlascloud",
 	"mistral", "zai",
 	"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
 	"minimax", "minimax-cn",
@@ -332,6 +332,8 @@ var providerAliases = map[string]string{
 	"hf":           "huggingface",
 	"llama":        provider.LlamaCPPProviderID,
 	"llamacpp":     provider.LlamaCPPProviderID,
+	// Former ids of renamed providers. Saved configs keep resolving.
+	"uberllm": "martllm",
 }
 
 // canonicalProvider normalises a user-supplied provider name: trims
@@ -582,10 +584,8 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		}
 		err = nil
 	}
-	// UberLLM and Atlas Cloud model IDs are vendor/model. Preserve route-qualified explicit
-	// selections before asynchronous discovery completes; the API validates
-	// unknown IDs. Plain unknown values still fall back to the default.
-	if err != nil && (provName == "uberllm" || provName == "atlascloud") && isGatewayRoutedModelID(model) {
+	// Keep routed MartLLM and Atlas Cloud model IDs before discovery completes.
+	if err != nil && (provName == "martllm" || provName == "atlascloud") && isGatewayRoutedModelID(model) {
 		resolvedModel = provider.Model{
 			Provider: provName, ID: model, DisplayName: model,
 			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
@@ -1120,8 +1120,8 @@ func (r Resolved) NewClient() provider.Client {
 		return wrap(provider.NewRuncrate(r.Credential, r.BaseURL))
 	case "cloudgpu":
 		return wrap(provider.NewCloudGPU(r.Credential, r.BaseURL))
-	case "uberllm":
-		return wrap(provider.NewUberLLM(r.Credential, r.BaseURL))
+	case "martllm":
+		return wrap(provider.NewMartLLM(r.Credential, r.BaseURL))
 	case "impact-relay":
 		return wrap(provider.NewImpactRelay(r.Credential, r.BaseURL))
 	case "atlascloud":
@@ -1486,8 +1486,8 @@ func envVarName(providerID string) string {
 		return "RUNCRATE"
 	case "cloudgpu":
 		return "CLOUDGPU"
-	case "uberllm":
-		return "UBERLLM"
+	case "martllm":
+		return "MARTLLM"
 	case "impact-relay":
 		return "IMPACT_RELAY"
 	case "atlascloud":

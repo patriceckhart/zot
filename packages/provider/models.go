@@ -342,17 +342,17 @@ var Catalog = []Model{
 		BaseURL: cloudgpuDefaultBaseURL,
 	},
 
-	// ---- UberLLM ----
+	// ---- MartLLM ----
 	// Seed entry only: deepseek/deepseek-v4-flash is the default returned by
-	// defaultModelForProvider so it resolves offline. UberLLM is an
-	// OpenAI-compatible gateway; limits and prices come from the public
-	// https://api.uberllm.dev/v1/models catalog (2026-11-10).
+	// defaultModelForProvider so it resolves offline. MartLLM (formerly
+	// UberLLM, provider id "uberllm") is an OpenAI-compatible gateway; limits
+	// and prices come from its public /v1/models catalog (2026-11-10).
 	{
-		Provider: "uberllm", ID: "deepseek/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash (UberLLM)",
+		Provider: "martllm", ID: "deepseek/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash (MartLLM)",
 		Input:         []string{"text"},
 		ContextWindow: 1000000, MaxOutput: 128000, Reasoning: true,
 		PriceInput: 0.06643, PriceOutput: 0.13286,
-		BaseURL: uberllmDefaultBaseURL,
+		BaseURL: martllmDefaultBaseURL,
 	},
 
 	// ---- Impact Relay ----

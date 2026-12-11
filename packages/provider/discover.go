@@ -279,7 +279,7 @@ const (
 	opperDefaultBaseURL            = "https://api.opper.ai/v3/compat"
 	runcrateDefaultBaseURL         = "https://api.runcrate.ai/v1"
 	cloudgpuDefaultBaseURL         = "https://cloudgpu.app/v1"
-	uberllmDefaultBaseURL          = "https://api.uberllm.dev/v1"
+	martllmDefaultBaseURL          = "https://api.martllm.com/v1"
 	impactRelayDefaultBaseURL      = "https://api.impact-relay.com/v1"
 	atlascloudDefaultBaseURL       = "https://api.atlascloud.ai/v1"
 

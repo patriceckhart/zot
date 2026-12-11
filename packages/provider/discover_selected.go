@@ -56,8 +56,8 @@ func DiscoverSelectedModels(ctx context.Context, providerID, credential, authMet
 		models, err = DiscoverRuncrate(ctx, baseURL)
 	case "cloudgpu":
 		models, err = DiscoverCloudGPU(ctx, baseURL)
-	case "uberllm":
-		models, err = DiscoverUberLLM(ctx, baseURL)
+	case "martllm", "uberllm":
+		models, err = DiscoverMartLLM(ctx, baseURL)
 	case "impact-relay":
 		models, err = DiscoverImpactRelay(ctx, baseURL)
 	case "atlascloud":
