@@ -217,19 +217,23 @@ func usesAdaptiveThinking(m Model) bool {
 
 // ---- request building ----
 
-func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
+func (c *anthropicClient) lookupModel(id string) (Model, error) {
 	// Look up under the client's actual provider id, which may be "anthropic"
 	// (default) or a third party that speaks the Anthropic Messages API
 	// (kimi, fireworks, minimax, vercel-ai-gateway, ...). Falling back to a
 	// provider-agnostic lookup keeps things working for catalog-less
 	// configurations (e.g. user passes --model on an obscure third party).
-	m, err := FindModel(c.Name(), req.Model)
+	m, err := FindModel(c.Name(), id)
 	if err != nil {
-		if m2, err2 := FindModel("", req.Model); err2 == nil {
-			m = m2
-			err = nil
+		if fallback, lookupErr := FindModel("", id); lookupErr == nil && !directMiniMaxM4(fallback) {
+			return fallback, nil
 		}
 	}
+	return m, err
+}
+
+func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
+	m, err := c.lookupModel(req.Model)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +244,7 @@ func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
 
 	reasoning := ClampReasoningForModel(m, req.Reasoning)
 	adaptive := usesAdaptiveThinking(m)
-	adaptiveEffort := adaptive && (!m.AdaptiveThinkingCompat || miniMaxFlash(m))
+	adaptiveEffort := adaptive && (!m.AdaptiveThinkingCompat || miniMaxEffortModel(m))
 
 	out := &anthRequest{
 		Model:     req.Model,
@@ -373,7 +377,7 @@ func (c *anthropicClient) buildRequest(req Request) (*anthRequest, error) {
 	req.Messages = RepairOrphanedToolResults(req.Messages)
 	for _, msg := range req.Messages {
 		renameTools := c.oauthTok != ""
-		preserveThinking := miniMaxFlash(m) || miniMaxTextID(m) == "minimax-m3"
+		preserveThinking := miniMaxEffortModel(m) || miniMaxTextID(m) == "minimax-m3"
 		switch msg.Role {
 		case RoleUser:
 			out.Messages = append(out.Messages, anthMessage{
@@ -643,13 +647,9 @@ func (c *anthropicClient) runStream(ctx context.Context, resp *http.Response, re
 	defer close(out)
 	defer resp.Body.Close()
 
-	// Same lookup-by-actual-provider-id pattern as buildRequest, so cost
-	// calculation works for third-party Anthropic-Messages endpoints.
-	model, _ := FindModel(c.Name(), req.Model)
-	if model.ID == "" {
-		model, _ = FindModel("", req.Model)
-	}
-	preserveThinking := miniMaxFlash(model) || miniMaxTextID(model) == "minimax-m3"
+	// Use the same metadata for request shaping, replay, and cost calculation.
+	model, _ := c.lookupModel(req.Model)
+	preserveThinking := miniMaxEffortModel(model) || miniMaxTextID(model) == "minimax-m3"
 	out <- EventStart{Model: req.Model, Provider: c.Name()}
 
 	raw := make(chan sseEvent, 16)

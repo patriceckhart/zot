@@ -405,10 +405,11 @@ switching to a different model. Cloud discovery is asynchronous, so one-shot
 model-list exports may not include newly discovered models yet.
 
 MiniMax defaults to `MiniMax-M3.1-Flash` in both direct regions, with
-`MiniMax-M3` as the other ordinary text choice. Saved legacy model IDs and
-explicit `models.json` entries still resolve. Flash always uses adaptive
-thinking: its effort levels are `low`, `medium`, `high`, `xhigh`, and `max`;
-an off or unset setting uses `max`, subject to explicit `reasoningLevelMap`
+`MiniMax-M4` and `MiniMax-M3` also available. Saved legacy model IDs and
+explicit `models.json` entries still resolve. Flash and direct M4 always use
+adaptive thinking with effort levels `low`, `medium`, `high`, `xhigh`, and
+`max`.
+An off or unset setting uses `max`, subject to explicit `reasoningLevelMap`
 overrides. M3 retains its separate on/off behavior. MiniMax thinking blocks
 are preserved for MiniMax replay, but omitted when switching to OpenAI
 Responses, Codex, or Gemini because their reasoning metadata is incompatible.
