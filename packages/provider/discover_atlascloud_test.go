@@ -21,6 +21,8 @@ func TestDiscoverAtlasCloudMapsChatModels(t *testing.T) {
 		{"id":"zai-org/glm-5.2","name":"Duplicate","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]},
 		{"id":"openai/gpt-image-2","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]},
 		{"id":"vendor/speech","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"text"}]},
+		{"id":"vendor/speech","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]},
+		{"id":"vendor/audio-only","input_modalities":[{"type":"audio"}],"output_modalities":[{"type":"text"}]},
 		{"id":"vendor/video","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"video"}]},
 		{"id":"","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]}
 	]}`
@@ -40,7 +42,7 @@ func TestDiscoverAtlasCloudMapsChatModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(models) != 3 {
+	if len(models) != 4 || models[3].ID != "vendor/speech" {
 		t.Fatalf("models = %+v", models)
 	}
 	glm := models[0]
@@ -68,6 +70,17 @@ func TestDiscoverAtlasCloudMapsChatModels(t *testing.T) {
 	}
 	if wire.Model != glm.ID || wire.MaxCompletionTok == nil || *wire.MaxCompletionTok != 131072 || wire.ReasoningEffort != "high" {
 		t.Errorf("wire request = %+v", wire)
+	}
+}
+
+func TestAtlasCloudUnknownModelRequest(t *testing.T) {
+	client := NewAtlasCloud("test-key", "").(*openaiClient)
+	wire, err := client.buildRequest(Request{Model: "vendor/unlisted-model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wire.MaxTokens == nil || *wire.MaxTokens != 4096 || wire.MaxCompletionTok != nil {
+		t.Fatalf("unexpected fallback request: %+v", wire)
 	}
 }
 

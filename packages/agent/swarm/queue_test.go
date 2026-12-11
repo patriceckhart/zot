@@ -196,7 +196,12 @@ func TestQueueRecoversCompletionWrittenBeforeParentCrash(t *testing.T) {
 	if n, errs := restored.Reload(); n != 1 || len(errs) != 0 {
 		t.Fatalf("reload: %d %v", n, errs)
 	}
-	turns := restored.Get(a.ID).QueuedTurns()
+	restored.SetActiveSession("another-session")
+	reloaded := restored.Get(a.ID)
+	if !reloaded.needsQueueRecovery || reloaded.followups[0].State != "dispatched" {
+		t.Fatal("reload reconciled the dispatched turn before queue access")
+	}
+	turns := reloaded.QueuedTurns()
 	if len(turns) != 1 || turns[0].State != "completed" || turns[0].Response != "durable answer" {
 		t.Fatalf("recovered result: %+v", turns)
 	}

@@ -98,6 +98,7 @@ func TestDiscoverSelectedModelsAdapters(t *testing.T) {
 		{"cloudgpu", "/v1/models", "", `{"data":[{"id":"synthetic-chat"}]}`, true},
 		{"atlascloud", "/v1/models", "", `{"data":[{"id":"synthetic/chat","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]}]}`, false},
 		{"uberllm", "/v1/models", "", `{"data":[{"id":"synthetic-chat","input_modalities":["text"],"output_modalities":["text"],"supports_tools":true}]}`, true},
+		{"impact-relay", "/v1/models", "", `{"data":[{"id":"synthetic-chat","capabilities":["tools"],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}}]}`, true},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			var calls atomic.Int32

@@ -77,7 +77,6 @@ func DiscoverAtlasCloud(ctx context.Context, apiKey, baseURL string) ([]Model, e
 			len(d.OutputModalities) != 1 || d.OutputModalities[0].Type != "text" {
 			continue
 		}
-		seen[id] = true
 		out := d.OutputModalities[0]
 		var input []string
 		var window int
@@ -92,6 +91,7 @@ func DiscoverAtlasCloud(ctx context.Context, apiKey, baseURL string) ([]Model, e
 		if !slices.Contains(input, "text") {
 			continue
 		}
+		seen[id] = true
 		prices = append(prices, out.Pricing...)
 		if window <= 0 {
 			window = customDiscoveryContextWindow

@@ -355,6 +355,18 @@ var Catalog = []Model{
 		BaseURL: uberllmDefaultBaseURL,
 	},
 
+	// ---- Impact Relay ----
+	// Seed entry only: qwen3.8-27b-free is the default returned by
+	// defaultModelForProvider so it resolves offline. Impact Relay is an
+	// OpenAI-compatible gateway; limits and prices come from the public
+	// https://api.impact-relay.com/v1/models catalog (2026-12-06).
+	{
+		Provider: "impact-relay", ID: "qwen3.8-27b-free", DisplayName: "Qwen3.8 27B (free) (Impact Relay)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 131072, MaxOutput: 16384, Reasoning: true,
+		BaseURL: impactRelayDefaultBaseURL,
+	},
+
 	// ---- Atlas Cloud ----
 	// Seed entry only: deepseek-ai/deepseek-v4-flash is the default returned
 	// by defaultModelForProvider so it resolves offline. Atlas Cloud is an

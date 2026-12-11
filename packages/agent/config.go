@@ -551,6 +551,10 @@ func resolveCredentialFull(ctx context.Context, provider, explicit string, comma
 		if v := os.Getenv("UBERLLM_API_KEY"); v != "" {
 			return v, "apikey", "", nil
 		}
+	case "impact-relay":
+		if v := os.Getenv("IMPACT_RELAY_API_KEY"); v != "" {
+			return v, "apikey", "", nil
+		}
 	case "atlascloud":
 		if v := os.Getenv("ATLASCLOUD_API_KEY"); v != "" {
 			return v, "apikey", "", nil

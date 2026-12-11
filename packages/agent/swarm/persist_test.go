@@ -201,6 +201,8 @@ func TestReloadReplaysTranscriptFromEventLog(t *testing.T) {
 	if len(errs) > 0 || loaded != 1 {
 		t.Fatalf("reload loaded=%d errs=%v", loaded, errs)
 	}
+	// Replay is deferred until the host scopes the swarm to a session.
+	f.SetActiveSession("")
 	a := f.Get(id)
 	if a == nil {
 		t.Fatal("reloaded agent not found")
@@ -245,6 +247,7 @@ func TestDetachedReplayKeepsLastAnswerAcrossLargeEvents(t *testing.T) {
 
 	f := New(Config{Root: root, RepoRoot: root})
 	a := f.buildDetachedAgent(agentMeta{ID: "large", EventLogPath: path})
+	a.loadTailReplay()
 	if got := a.Snapshot(); got.LastAssistant != "" || len(got.Lines) != 0 || got.Status != StatusDone {
 		t.Fatalf("startup should use a bounded tail: assistant=%q, lines=%v, status=%s", got.LastAssistant, got.Lines, got.Status)
 	}

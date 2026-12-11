@@ -69,7 +69,7 @@ func TestAtlasCloudRefreshRequiresCredentialAndDropsStaleKeyModels(t *testing.T)
 			t.Setenv("ZOT_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("PATH", t.TempDir())
-			for _, name := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "KIMI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "GONDOLA_API_KEY", "YOLO_AUTO_API_KEY", "CHEAPER_INFERENCE_API_KEY", "OPPER_API_KEY", "RUNCRATE_API_KEY", "CLOUDGPU_API_KEY", "UBERLLM_API_KEY", "ATLASCLOUD_API_KEY",
+			for _, name := range []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "KIMI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "GONDOLA_API_KEY", "YOLO_AUTO_API_KEY", "CHEAPER_INFERENCE_API_KEY", "OPPER_API_KEY", "RUNCRATE_API_KEY", "CLOUDGPU_API_KEY", "UBERLLM_API_KEY", "ATLASCLOUD_API_KEY", "IMPACT_RELAY_API_KEY",
 				"AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_BEARER_TOKEN_BEDROCK"} {
 				t.Setenv(name, "")
 			}
@@ -115,6 +115,15 @@ func TestAtlasCloudRefreshRequiresCredentialAndDropsStaleKeyModels(t *testing.T)
 			}
 			if m.ContextWindow != 200000 || m.MaxOutput != 131072 || !m.Reasoning || m.PriceInput != 0.5 || m.Source != "live" {
 				t.Errorf("discovered metadata = %+v", m)
+			}
+			cached, err := provider.LoadCache(ModelCachePath())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, model := range cached.Models {
+				if model.Provider == "atlascloud" {
+					t.Fatalf("credential-scoped Atlas Cloud model persisted: %q", model.ID)
+				}
 			}
 			// The key-scoped catalog is refreshed independently of the shared
 			// cache, and models from a removed key are not carried over.

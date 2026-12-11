@@ -165,11 +165,21 @@ func New(cfg Config) *Swarm {
 // applied at snapshot time changes. So swapping the active session
 // with /sessions instantly re-narrows the dashboard without
 // touching any agent state.
+//
+// Detached agents reloaded from disk replay the tail of their event
+// log here, and only when the new scope makes them visible (matching
+// SessionID, or an empty legacy SessionID). Reload runs before the host
+// knows its session, so this is the earliest point at which the filter
+// can be applied. The replay must precede queue start, which depends on
+// the recovered status.
 func (f *Swarm) SetActiveSession(id string) {
 	f.mu.Lock()
 	f.activeSession = id
 	f.mu.Unlock()
 	for _, a := range f.List() {
+		if visibleInSession(a, id) {
+			a.loadTailReplay()
+		}
 		if id != "" && a.SessionID != id {
 			continue
 		}
@@ -625,7 +635,7 @@ func (f *Swarm) SnapshotAll() []AgentSnapshot {
 
 	out := make([]AgentSnapshot, 0, len(agents))
 	for _, a := range agents {
-		if active != "" && a.SessionID != "" && a.SessionID != active {
+		if !visibleInSession(a, active) {
 			continue
 		}
 		a.loadFullTranscript()
@@ -634,6 +644,13 @@ func (f *Swarm) SnapshotAll() []AgentSnapshot {
 	// Sort by start time for a stable, deterministic listing.
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.Before(out[j].Started) })
 	return out
+}
+
+// visibleInSession reports whether the /swarm dashboard shows a under the
+// active session scope. Agents without a SessionID predate session
+// scoping and remain visible from every session.
+func visibleInSession(a *Agent, active string) bool {
+	return active == "" || a.SessionID == "" || a.SessionID == active
 }
 
 // agentSink is the Sink the Swarm hands to each Runner.
