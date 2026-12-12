@@ -312,6 +312,25 @@ Above 272,000 input tokens, input and cache prices double and output prices
 increase by 50 percent. Subscription prices are API-equivalent estimates,
 not subscription invoices. Catalog availability does not grant model access.
 
+## GPT-6.3 Astra
+
+Select `gpt-6.3-astra` with `openai`, `openai-responses`, `openai-codex`, or
+`azure-openai-responses`, subject to account or deployment access.
+
+```bash
+zot --provider openai-codex --model gpt-6.3-astra --reasoning max
+```
+
+Astra accepts text and images over the Responses API. Zot uses a 272,000-token
+context window and a 128,000-token output limit. Choose `low`, `medium`, `high`,
+`xhigh`, or `max` with `--reasoning`, `/reasoning`, or `/settings`. The model
+requires reasoning, so `off` and `minimum` resolve to `low`. `max` is sent as a
+native effort level. Changes take effect on the next request.
+
+Standard prices per million tokens are $8 input, $40 output, $0.40 cache reads,
+and $10 cache writes. Above 272,000 input tokens, input and cache prices double
+and output prices increase by 50 percent. Existing provider defaults are unchanged.
+
 ## API-key providers
 
 These providers can use environment variables. Simple API-key providers can

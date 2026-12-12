@@ -62,6 +62,28 @@ var supplementCatalog = []Model{
 		PriceTierInputTokens: 199999, PriceInputAbove: 4, PriceOutputAbove: 12, PriceCacheReadAbove: 1,
 		BaseURL: "https://api.x.ai/v1"},
 
+	// ----- GPT-6.3 Astra Responses endpoints -----
+	{Provider: "openai", ID: "gpt-6.3-astra", DisplayName: "GPT-6.3 Astra", API: APIResponses,
+		Input: []string{"text", "image"}, ContextWindow: 272000, MaxOutput: 128000, Reasoning: true,
+		PriceInput: 8, PriceOutput: 40, PriceCacheRead: 0.4, PriceCacheWrite: 10,
+		PriceTierInputTokens: 272000,
+		PriceInputAbove:      16, PriceOutputAbove: 60, PriceCacheReadAbove: 0.8, PriceCacheWriteAbove: 20},
+	{Provider: "openai-responses", ID: "gpt-6.3-astra", DisplayName: "GPT-6.3 Astra", API: APIResponses,
+		Input: []string{"text", "image"}, ContextWindow: 272000, MaxOutput: 128000, Reasoning: true,
+		PriceInput: 8, PriceOutput: 40, PriceCacheRead: 0.4, PriceCacheWrite: 10,
+		PriceTierInputTokens: 272000,
+		PriceInputAbove:      16, PriceOutputAbove: 60, PriceCacheReadAbove: 0.8, PriceCacheWriteAbove: 20},
+	{Provider: "openai-codex", ID: "gpt-6.3-astra", DisplayName: "GPT-6.3 Astra", API: APIResponses,
+		Input: []string{"text", "image"}, ContextWindow: 272000, MaxOutput: 128000, Reasoning: true,
+		PriceInput: 8, PriceOutput: 40, PriceCacheRead: 0.4, PriceCacheWrite: 10,
+		PriceTierInputTokens: 272000,
+		PriceInputAbove:      16, PriceOutputAbove: 60, PriceCacheReadAbove: 0.8, PriceCacheWriteAbove: 20},
+	{Provider: "azure-openai-responses", ID: "gpt-6.3-astra", DisplayName: "GPT-6.3 Astra", API: APIResponses,
+		Input: []string{"text", "image"}, ContextWindow: 272000, MaxOutput: 128000, Reasoning: true,
+		PriceInput: 8, PriceOutput: 40, PriceCacheRead: 0.4, PriceCacheWrite: 10,
+		PriceTierInputTokens: 272000,
+		PriceInputAbove:      16, PriceOutputAbove: 60, PriceCacheReadAbove: 0.8, PriceCacheWriteAbove: 20},
+
 	// ----- GPT-6.2 Responses endpoints -----
 	{Provider: "openai", ID: "gpt-6.2-sol", DisplayName: "GPT-6.2 Sol", API: APIResponses,
 		Input: []string{"text", "image"}, ContextWindow: 272000, MaxOutput: 128000, Reasoning: true,

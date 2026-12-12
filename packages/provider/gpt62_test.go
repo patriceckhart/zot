@@ -6,13 +6,14 @@ import (
 	"testing"
 )
 
-func TestGPT62CatalogAndReasoning(t *testing.T) {
+func TestGPT62And63CatalogAndReasoning(t *testing.T) {
 	for _, tc := range []struct {
 		id, name                   string
 		input, output, read, write float64
 	}{
 		{"gpt-6.2-sol", "GPT-6.2 Sol", 2, 10, 0.1, 2.5},
 		{"gpt-6.2-astra", "GPT-6.2 Astra", 8, 40, 0.4, 10},
+		{"gpt-6.3-astra", "GPT-6.3 Astra", 8, 40, 0.4, 10},
 	} {
 		for _, name := range []string{"openai", "openai-responses", "openai-codex", "azure-openai-responses"} {
 			t.Run(name+"/"+tc.id, func(t *testing.T) {
@@ -23,7 +24,7 @@ func TestGPT62CatalogAndReasoning(t *testing.T) {
 				wantContext := 272000
 				if name == "openai-codex" && tc.id == "gpt-6.2-sol" {
 					wantContext = 500000
-				} else if name == "azure-openai-responses" {
+				} else if name == "azure-openai-responses" && tc.id != "gpt-6.3-astra" {
 					wantContext = 1050000
 				}
 				if m.DisplayName != tc.name || m.API != APIResponses || m.ContextWindow != wantContext || m.MaxOutput != 128000 || !m.Reasoning || m.Speculative || !slices.Equal(m.Input, []string{"text", "image"}) {
@@ -58,9 +59,10 @@ func TestGPT62CatalogAndReasoning(t *testing.T) {
 	}
 }
 
-func TestGPT62OpenAIRouting(t *testing.T) {
+func TestGPT62And63OpenAIRouting(t *testing.T) {
 	router := NewModelRouter("openai", &routeCaptureClient{name: "openai"}, map[string]Client{APIResponses: &routeCaptureClient{name: "openai"}}).(*modelRouter)
-	for _, id := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+	models := []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"}
+	for _, id := range models {
 		stream, err := router.Stream(context.Background(), Request{Model: id})
 		if err != nil {
 			t.Fatal(err)
@@ -69,7 +71,7 @@ func TestGPT62OpenAIRouting(t *testing.T) {
 		}
 	}
 	responses := router.byAPI[APIResponses].(*routeCaptureClient)
-	if !slices.Equal(responses.models, []string{"gpt-6.2-sol", "gpt-6.2-astra"}) || len(router.fallback.(*routeCaptureClient).models) != 0 {
+	if !slices.Equal(responses.models, models) || len(router.fallback.(*routeCaptureClient).models) != 0 {
 		t.Fatalf("Responses models = %v, fallback models = %v", responses.models, router.fallback.(*routeCaptureClient).models)
 	}
 }
