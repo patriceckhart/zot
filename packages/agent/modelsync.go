@@ -31,7 +31,7 @@ func LoadCachedModels() {
 		return
 	}
 	if len(c.Models) > 0 {
-		provider.SetLiveModels(withoutAtlasCloudModels(c.Models))
+		provider.SetLiveModels(withoutKeyScopedModels(c.Models))
 	}
 }
 
@@ -111,7 +111,7 @@ func ValidateAndRepairConfig() {
 			// Gateway providers can serve routed model ids like
 			// "deepseek/deepseek-v4-flash" even when the local catalog does not
 			// know them. Preserve only routed ids; plain typos are still repaired.
-			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
+			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == "atlara" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
 				// Keep these selections even when discovery has not populated
 				// the provider's catalog yet.
 			} else if m, err := provider.FindModel("", cfg.Model); err == nil {
@@ -254,6 +254,8 @@ func refreshModels() {
 	}
 	atlasCancel()
 
+	refreshAtlaraModels()
+
 	// xAI's list is credential-scoped. Refresh independently of the shared
 	// cache, and do not execute credential commands in the background.
 	xaiCtx, xaiCancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -380,7 +382,7 @@ func refreshModels() {
 	all = mergeYoloAutoModels(all, yoloModels)
 	all = mergeCheaperInferenceModels(all, cheaperModels)
 	all = mergeOpperModels(all, opperModels)
-	all = withoutAtlasCloudModels(all)
+	all = withoutKeyScopedModels(all)
 	all = mergeXAIModels(all, xaiModels)
 	// Keep the credential-scoped Atlas Cloud list out of the shared disk cache.
 	provider.SetLiveModels(append(slices.Clone(all), atlasModels...))
@@ -395,6 +397,18 @@ func refreshModels() {
 		FetchedAt: modelCacheFetchedAt(cached, !cacheFresh, time.Now().UTC()),
 		Models:    all,
 	})
+}
+
+// refreshAtlaraModels keeps the account list in an invalidatable memory overlay.
+func refreshAtlaraModels() {
+	generation := provider.AtlaraModelGeneration()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var models []provider.Model
+	if cred, _, err := resolveCredentialForBackground(ctx, "atlara"); err == nil {
+		models, _ = provider.DiscoverAtlara(ctx, cred, "")
+	}
+	provider.PublishAtlaraModels(generation, models)
 }
 
 // mergeYoloAutoModels replaces account metadata without disturbing the public
@@ -433,10 +447,11 @@ func mergeOpperModels(existing, live []provider.Model) []provider.Model {
 	return append(out, live...)
 }
 
-// withoutAtlasCloudModels removes credential-scoped Atlas Cloud entries
-// from the shared catalog on disk. The static seed remains available offline.
-func withoutAtlasCloudModels(models []provider.Model) []provider.Model {
-	return slices.DeleteFunc(models, func(m provider.Model) bool { return m.Provider == "atlascloud" })
+// withoutKeyScopedModels removes credential-scoped Atlas Cloud and Atlara
+// entries from the shared catalog on disk. The static seeds remain available
+// offline.
+func withoutKeyScopedModels(models []provider.Model) []provider.Model {
+	return slices.DeleteFunc(models, func(m provider.Model) bool { return m.Provider == "atlascloud" || m.Provider == "atlara" })
 }
 
 // mergeXAIModels removes old credential-scoped metadata on failure or logout.

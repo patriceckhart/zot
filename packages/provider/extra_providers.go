@@ -177,6 +177,12 @@ func NewAtlasCloud(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlascloud", apiKey, baseURL, atlascloudDefaultBaseURL)
 }
 
+// NewAtlara: Atlara, a local-first OpenAI Chat Completions-compatible API
+// serving open models and Claude, GPT and Gemini with one key.
+func NewAtlara(apiKey, baseURL string) Client {
+	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"

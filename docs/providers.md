@@ -366,6 +366,7 @@ show instructions and should be configured with environment variables.
 | MartLLM | `MARTLLM_API_KEY` | `martllm` |
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
+| Atlara | `ATLARA_API_KEY` | `atlara` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -681,6 +682,35 @@ https://console.atlascloud.ai/api-keys.
 ```bash
 export ATLASCLOUD_API_KEY=...
 zot --provider atlascloud --model deepseek-ai/deepseek-v4-flash
+```
+
+## Atlara
+
+Use `ATLARA_API_KEY` or `/login` with provider `atlara`. Atlara is a
+local-first, OpenAI-compatible API at `https://api.atlara.ai/v1`: the Atlara
+desktop app runs open models on your own computer, and the same key serves open
+models (DeepSeek, GLM, Qwen) and Claude, GPT and Gemini in the cloud. Model IDs
+are case-sensitive and either bare (`DeepSeek-V4.1-Flash`, `GLM-5.3`) or
+`vendor/model` (`qwen/qwen3.8-27b`); the offline default is
+`DeepSeek-V4.1-Flash`.
+
+Atlara's model list requires a key. When a key is configured, catalog discovery
+adds its chat models to `/model`; embedding, image-generation and transcription
+models are excluded. The public model catalogue supplies context windows,
+capabilities, and prices when available. With a known context window, output is
+capped at 8,192 tokens or the context window, whichever is smaller. Without a
+known window, the defaults are 32,768 tokens of context and 4,096 tokens of
+output. The account list is kept in memory only and cleared on `/logout` or
+successful key replacement. The key probe uses the same list, so a mistyped key
+is reported by `/login`.
+
+Explicit and saved model IDs are preserved before discovery finishes and are
+validated by the API. Keys come from https://cloud.atlara.ai; docs are at
+https://cloud.atlara.ai/docs.
+
+```bash
+export ATLARA_API_KEY=...
+zot --provider atlara --model GLM-5.3
 ```
 
 ## Local LM Studio server

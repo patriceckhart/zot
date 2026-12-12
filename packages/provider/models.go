@@ -380,6 +380,19 @@ var Catalog = []Model{
 		BaseURL: atlascloudDefaultBaseURL,
 	},
 
+	// ---- Atlara ----
+	// Seed entry only: DeepSeek-V4.1-Flash is the default returned by
+	// defaultModelForProvider so it resolves offline. Context window and
+	// prices from https://api.atlara.ai/v1/model-catalogue (2026-12-12); the
+	// output limit is a conservative floor because the catalogue lists none.
+	{
+		Provider: "atlara", ID: "DeepSeek-V4.1-Flash", DisplayName: "DeepSeek V4.1 Flash (Atlara)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1000000, MaxOutput: 8192, Reasoning: true,
+		PriceInput: 0.1575, PriceOutput: 0.4725,
+		BaseURL: atlaraDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",
@@ -641,11 +654,12 @@ var Catalog = []Model{
 // models loaded via SetLiveModels.
 
 var (
-	activeMu          sync.RWMutex
-	active            []Model                        // live overlay merged in via SetLiveModels; nil = none yet
-	activeSet         bool                           // true once SetLiveModels has run (even with empty live)
-	managedModels     []Model                        // ephemeral models exposed by local model managers
-	modelAvailability = map[string]map[string]bool{} // account-specific, memory only
+	activeMu              sync.RWMutex
+	active                []Model // live overlay merged in via SetLiveModels; nil = none yet
+	activeSet             bool    // true once SetLiveModels has run (even with empty live)
+	atlaraModelGeneration uint64
+	managedModels         []Model                        // ephemeral models exposed by local model managers
+	modelAvailability     = map[string]map[string]bool{} // account-specific, memory only
 )
 
 // SetLiveModels replaces the "live" overlay used by the active catalog.
@@ -775,6 +789,35 @@ func SetManagedModels(models []Model) {
 func SetManagedModelsForProvider(providerID string, models []Model) {
 	activeMu.Lock()
 	defer activeMu.Unlock()
+	setManagedModelsForProviderLocked(providerID, models)
+}
+
+// AtlaraModelGeneration returns the generation to capture before resolving
+// the credential for account model discovery.
+func AtlaraModelGeneration() uint64 {
+	activeMu.RLock()
+	defer activeMu.RUnlock()
+	return atlaraModelGeneration
+}
+
+// PublishAtlaraModels ignores results from before a credential change.
+func PublishAtlaraModels(generation uint64, models []Model) {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	if generation == atlaraModelGeneration {
+		setManagedModelsForProviderLocked("atlara", models)
+	}
+}
+
+// ClearAtlaraModels drops account models and invalidates in-flight discovery.
+func ClearAtlaraModels() {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	atlaraModelGeneration++
+	setManagedModelsForProviderLocked("atlara", nil)
+}
+
+func setManagedModelsForProviderLocked(providerID string, models []Model) {
 	kept := managedModels[:0]
 	for _, m := range managedModels {
 		if m.Provider != providerID {

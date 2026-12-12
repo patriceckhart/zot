@@ -49,7 +49,7 @@ func MergeCatalog(live []Model) []Model {
 		if s, ok := staticIndex[k]; ok {
 			// These providers report authoritative metadata. Their seed
 			// entries are only offline fallbacks.
-			if l.Provider == "xai" || l.Provider == "yolo-auto" || l.Provider == "cheaperinference" || l.Provider == "opper" || l.Provider == "runcrate" || l.Provider == "cloudgpu" || l.Provider == "martllm" || l.Provider == "impact-relay" || l.Provider == "atlascloud" {
+			if l.Provider == "xai" || l.Provider == "yolo-auto" || l.Provider == "cheaperinference" || l.Provider == "opper" || l.Provider == "runcrate" || l.Provider == "cloudgpu" || l.Provider == "martllm" || l.Provider == "impact-relay" || l.Provider == "atlascloud" || l.Provider == "atlara" {
 				staticIndex[k] = l
 				continue
 			}
