@@ -380,6 +380,19 @@ var Catalog = []Model{
 		BaseURL: atlascloudDefaultBaseURL,
 	},
 
+	// ---- Atlara ----
+	// Seed entry only: DeepSeek-V4.1-Flash is the default returned by
+	// defaultModelForProvider so it resolves offline. Context window and
+	// prices from https://api.atlara.ai/v1/model-catalogue (2026-12-12); the
+	// output limit is a conservative floor because the catalogue lists none.
+	{
+		Provider: "atlara", ID: "DeepSeek-V4.1-Flash", DisplayName: "DeepSeek V4.1 Flash (Atlara)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1000000, MaxOutput: 8192, Reasoning: true,
+		PriceInput: 0.1575, PriceOutput: 0.4725,
+		BaseURL: atlaraDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",

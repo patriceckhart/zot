@@ -231,7 +231,7 @@ func (c *openaiClient) modelMetadata(id string) Model {
 	if m, err := FindModel(c.Name(), id); err == nil {
 		return m
 	}
-	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" {
+	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" || c.Name() == "atlara" {
 		// Another provider's metadata does not describe this endpoint's
 		// supported wire fields or limits.
 		return Model{

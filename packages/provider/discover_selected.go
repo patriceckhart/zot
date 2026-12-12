@@ -62,6 +62,8 @@ func DiscoverSelectedModels(ctx context.Context, providerID, credential, authMet
 		models, err = DiscoverImpactRelay(ctx, baseURL)
 	case "atlascloud":
 		models, err = DiscoverAtlasCloud(ctx, credential, baseURL)
+	case "atlara":
+		models, err = DiscoverAtlara(ctx, credential, baseURL)
 	case "amazon-bedrock", "bedrock", "ollama", "local", LlamaCPPProviderID, LMStudioProviderID:
 		return nil, false, nil
 	default:
