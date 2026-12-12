@@ -654,11 +654,12 @@ var Catalog = []Model{
 // models loaded via SetLiveModels.
 
 var (
-	activeMu          sync.RWMutex
-	active            []Model                        // live overlay merged in via SetLiveModels; nil = none yet
-	activeSet         bool                           // true once SetLiveModels has run (even with empty live)
-	managedModels     []Model                        // ephemeral models exposed by local model managers
-	modelAvailability = map[string]map[string]bool{} // account-specific, memory only
+	activeMu              sync.RWMutex
+	active                []Model // live overlay merged in via SetLiveModels; nil = none yet
+	activeSet             bool    // true once SetLiveModels has run (even with empty live)
+	atlaraModelGeneration uint64
+	managedModels         []Model                        // ephemeral models exposed by local model managers
+	modelAvailability     = map[string]map[string]bool{} // account-specific, memory only
 )
 
 // SetLiveModels replaces the "live" overlay used by the active catalog.
@@ -788,6 +789,35 @@ func SetManagedModels(models []Model) {
 func SetManagedModelsForProvider(providerID string, models []Model) {
 	activeMu.Lock()
 	defer activeMu.Unlock()
+	setManagedModelsForProviderLocked(providerID, models)
+}
+
+// AtlaraModelGeneration returns the generation to capture before resolving
+// the credential for account model discovery.
+func AtlaraModelGeneration() uint64 {
+	activeMu.RLock()
+	defer activeMu.RUnlock()
+	return atlaraModelGeneration
+}
+
+// PublishAtlaraModels ignores results from before a credential change.
+func PublishAtlaraModels(generation uint64, models []Model) {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	if generation == atlaraModelGeneration {
+		setManagedModelsForProviderLocked("atlara", models)
+	}
+}
+
+// ClearAtlaraModels drops account models and invalidates in-flight discovery.
+func ClearAtlaraModels() {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	atlaraModelGeneration++
+	setManagedModelsForProviderLocked("atlara", nil)
+}
+
+func setManagedModelsForProviderLocked(providerID string, models []Model) {
 	kept := managedModels[:0]
 	for _, m := range managedModels {
 		if m.Provider != providerID {

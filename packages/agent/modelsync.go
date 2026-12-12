@@ -254,13 +254,7 @@ func refreshModels() {
 	}
 	atlasCancel()
 
-	// Atlara's list also requires a key; same handling as Atlas Cloud.
-	atlaraCtx, atlaraCancel := context.WithTimeout(context.Background(), 15*time.Second)
-	var atlaraModels []provider.Model
-	if cred, _, err := resolveCredentialForBackground(atlaraCtx, "atlara"); err == nil {
-		atlaraModels, _ = provider.DiscoverAtlara(atlaraCtx, cred, "")
-	}
-	atlaraCancel()
+	refreshAtlaraModels()
 
 	// xAI's list is credential-scoped. Refresh independently of the shared
 	// cache, and do not execute credential commands in the background.
@@ -390,9 +384,8 @@ func refreshModels() {
 	all = mergeOpperModels(all, opperModels)
 	all = withoutKeyScopedModels(all)
 	all = mergeXAIModels(all, xaiModels)
-	// Keep the credential-scoped Atlas Cloud and Atlara lists out of the
-	// shared disk cache.
-	provider.SetLiveModels(append(append(slices.Clone(all), atlasModels...), atlaraModels...))
+	// Keep the credential-scoped Atlas Cloud list out of the shared disk cache.
+	provider.SetLiveModels(append(slices.Clone(all), atlasModels...))
 	// Keep explicit metadata overrides above refreshed server catalogs.
 	LoadUserModels()
 	if len(all) == 0 {
@@ -404,6 +397,18 @@ func refreshModels() {
 		FetchedAt: modelCacheFetchedAt(cached, !cacheFresh, time.Now().UTC()),
 		Models:    all,
 	})
+}
+
+// refreshAtlaraModels keeps the account list in an invalidatable memory overlay.
+func refreshAtlaraModels() {
+	generation := provider.AtlaraModelGeneration()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var models []provider.Model
+	if cred, _, err := resolveCredentialForBackground(ctx, "atlara"); err == nil {
+		models, _ = provider.DiscoverAtlara(ctx, cred, "")
+	}
+	provider.PublishAtlaraModels(generation, models)
 }
 
 // mergeYoloAutoModels replaces account metadata without disturbing the public

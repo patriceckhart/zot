@@ -6,8 +6,40 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/patriceckhart/zot/packages/provider"
 	"github.com/patriceckhart/zot/packages/provider/auth"
 )
+
+func TestLogoutAtlaraClearsAccountModels(t *testing.T) {
+	for _, target := range []string{"atlara", "all"} {
+		t.Run(target, func(t *testing.T) {
+			store := auth.NewStore(filepath.Join(t.TempDir(), "auth.json"))
+			if err := store.SetAPIKey("atlara", "test-key"); err != nil {
+				t.Fatal(err)
+			}
+			const id = "account-model"
+			generation := provider.AtlaraModelGeneration()
+			models := []provider.Model{{Provider: "atlara", ID: id}}
+			provider.PublishAtlaraModels(generation, models)
+			t.Cleanup(provider.ClearAtlaraModels)
+			i := NewInteractive(InteractiveConfig{AuthManager: auth.NewManager(store)})
+			i.doLogout(target)
+			if i.statusErr != "" {
+				t.Fatal(i.statusErr)
+			}
+			if _, err := provider.FindModel("atlara", id); err == nil {
+				t.Fatal("account model survived logout")
+			}
+			provider.PublishAtlaraModels(generation, models)
+			if _, err := provider.FindModel("atlara", id); err == nil {
+				t.Fatal("in-flight discovery restored the old account model")
+			}
+			if _, err := provider.FindModel("atlara", "DeepSeek-V4.1-Flash"); err != nil {
+				t.Fatalf("offline seed missing: %v", err)
+			}
+		})
+	}
+}
 
 func TestLogoutStoredCustomProvider(t *testing.T) {
 	for _, target := range []string{"removed-custom", "all", ""} {

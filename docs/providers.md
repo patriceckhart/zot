@@ -696,10 +696,13 @@ are case-sensitive and either bare (`DeepSeek-V4.1-Flash`, `GLM-5.3`) or
 
 Atlara's model list requires a key. When a key is configured, catalog discovery
 adds its chat models to `/model`; embedding, image-generation and transcription
-models are excluded. The list carries no limits or prices, so discovered models
-use conservative defaults (32,768-token window, 4,096-token output). It is
-refreshed independently of the shared cache and kept in memory only. The key
-probe uses the same list, so a mistyped key is reported by `/login`.
+models are excluded. The public model catalogue supplies context windows,
+capabilities, and prices when available. With a known context window, output is
+capped at 8,192 tokens or the context window, whichever is smaller. Without a
+known window, the defaults are 32,768 tokens of context and 4,096 tokens of
+output. The account list is kept in memory only and cleared on `/logout` or
+successful key replacement. The key probe uses the same list, so a mistyped key
+is reported by `/login`.
 
 Explicit and saved model IDs are preserved before discovery finishes and are
 validated by the API. Keys come from https://cloud.atlara.ai; docs are at

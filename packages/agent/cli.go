@@ -1643,6 +1643,7 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 		RefreshLMStudioModels:       RefreshLMStudioModels,
 		LMStudioConfigured:          LMStudioConfigured,
 		RefreshCustomProviderModels: RefreshCustomProviderModels,
+		RefreshAtlaraModels:         refreshAtlaraModels,
 		CustomDiscoveryConfigured:   CustomDiscoveryConfigured,
 		BuildAgent:                  buildAgent,
 		BuildAgentAfterLogin:        buildAgentAfterLogin,

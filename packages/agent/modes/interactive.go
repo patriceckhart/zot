@@ -213,6 +213,7 @@ type InteractiveConfig struct {
 	// that enabled discovery. CustomDiscoveryConfigured gates the refresh
 	// so /model opens immediately when nothing opted in.
 	RefreshCustomProviderModels func(context.Context) error
+	RefreshAtlaraModels         func()
 	CustomDiscoveryConfigured   func() bool
 
 	// BuildAgent is called after a successful login to (re)construct the
@@ -5419,6 +5420,9 @@ func (i *Interactive) doLogout(target string) {
 		if p == provider.LMStudioProviderID {
 			provider.SetManagedModelsForProvider(provider.LMStudioProviderID, nil)
 		}
+		if p == "atlara" {
+			provider.ClearAtlaraModels()
+		}
 		if p == i.cfg.Provider {
 			clearedCurrent = true
 		}
@@ -6068,6 +6072,12 @@ func (i *Interactive) handleAuthEvent(ev auth.Event) {
 	case "error":
 		i.dialog.ShowResult(false, ev.Message)
 	case "success":
+		if ev.Provider == "atlara" {
+			provider.ClearAtlaraModels()
+			if i.cfg.RefreshAtlaraModels != nil {
+				go i.cfg.RefreshAtlaraModels()
+			}
+		}
 		// Refresh credentials without implicitly routing an active session
 		// to a different provider or model.
 		i.mu.Lock()
