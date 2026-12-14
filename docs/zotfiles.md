@@ -28,8 +28,7 @@ Add a minimal `manifest.json`:
     "min_zot": "0.2.76"
   },
   "model": {
-    "requires": ["tools"],
-    "min_context": 64000
+    "requires": ["tools"]
   },
   "permissions": {
     "fs": {
@@ -237,7 +236,7 @@ Names containing `/`, uppercase letters, spaces, or path-like values such as `..
 
 Unknown capabilities are rejected. Use `tools`, not the draft spelling `tool_calling`.
 
-`model.min_context` requires a catalog model with at least that many context tokens.
+`model.min_context` requires a catalog model with at least that many context tokens. If your configured default falls below that minimum, `zot run` can select a different provider and prompt you to sign in even when plain `zot` works. If your agent does not need a minimum context window, omit this field. If you already packed the agent, rebuild the `.zot` file after editing `manifest.json`.
 
 `model.preferred` is an ordered list of model IDs. It is a preference, not a provider requirement. Selection proceeds as follows:
 
