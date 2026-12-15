@@ -579,13 +579,14 @@ Slash command names are case-insensitive in the TUI and messaging backends; argu
 | `/fast [on\|off\|ultrafast]` | Open the Responses service tier picker, or set a tier directly with an argument. Off by default. |
 | `/llama` | Connect to the configured llama.cpp router, load, unload, or remove cached models, and search/download GGUF models from Hugging Face with live progress. Shown after llama.cpp login is configured. |
 | `/sessions` | Resume a previous session for this directory. |
-| `/new` | Persist the current conversation and start a fresh session in the same directory. Unavailable with `--no-session`. |
 | `/session` | Show the current session UUID and alias, inspect its `timeline`, `export` to a portable `.zotsession` file, `import` one back in, `fork` from a past user message, view its branch `tree`, or `copy-id` to the clipboard. Opens a picker without an argument. Default export destination is `~/Downloads`. |
+| `/new` | Persist the current conversation and start a fresh session in the same directory. Unavailable with `--no-session`. |
 | `/jump` | Scroll the chat to a previous turn (or `/jump <text>` to filter). |
+| `/compact` | Summarize the transcript into one message to free up context. |
+| `/copy` | Copy the latest assistant message with text as Markdown, preserving code indentation without terminal margins or display wrapping. Uses the local clipboard and is unavailable over SSH. |
 | `/btw` | Side chat with full context that doesn't add to the main thread. |
 | `/swarm` | Spawn, monitor, and chat with background subagents. Each runs in parallel with your main session and shares its working directory. |
 | `/skills` | List discovered skills (SKILL.md files) and preview their bodies. |
-| `/compact` | Summarize the transcript into one message to free up context. |
 | `/study` | Run the canned prompt "Read and understand everything in the current directory." so the agent has full project context before you start asking targeted questions. Pass a path — typed, drag-dropped, or selected via `@` — to target a specific file or directory instead: `/study [dir:packages/]`, `/study cmd/zot/main.go`. |
 | `/jail` | Confine tools to the current directory. |
 | `/unjail` | Allow tools to touch paths outside again. |

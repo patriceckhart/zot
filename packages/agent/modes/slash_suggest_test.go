@@ -55,6 +55,17 @@ func TestSlashSuggesterHasSwarm(t *testing.T) {
 	}
 }
 
+func TestSlashSuggesterSessionCommandOrder(t *testing.T) {
+	s := newSlashSuggester()
+	s.SetSessionsEnabled(true)
+	got := commandNames(s.matches("/"))
+	want := []string{"/sessions", "/session", "/new", "/jump", "/compact", "/copy"}
+	start := slices.Index(got, want[0])
+	if start < 0 || start+len(want) > len(got) || !slices.Equal(got[start:start+len(want)], want) {
+		t.Fatalf("suggestions = %v, want consecutive commands %v", got, want)
+	}
+}
+
 func TestSlashSuggesterPrefersExactSessionCommand(t *testing.T) {
 	s := newSlashSuggester()
 	if got := commandNames(s.matches("/session")); !slices.Equal(got, []string{"/session"}) {
