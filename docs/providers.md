@@ -691,7 +691,7 @@ probe uses the same list, so a mistyped key is reported by `/login`.
 Explicit and saved `vendor/model` IDs are preserved before discovery finishes
 and are validated by the API. Without catalog metadata, requests use a
 conservative 4,096-token output limit. Keys come from
-https://console.atlascloud.ai/api-keys.
+https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=zot.
 
 ```bash
 export ATLASCLOUD_API_KEY=...
