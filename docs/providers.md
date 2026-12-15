@@ -863,6 +863,10 @@ available only through the `us.` and `global.` inference profiles (no in-region
 invocation); zot maps the bare `amazon.ergo-1.0` ID to `global.amazon.ergo-1.0`.
 Explicit profile IDs and ARNs are left unchanged.
 
+zot reports an error if the Bedrock stream closes before `messageStop` or if
+Bedrock reports `malformed_tool_use` or `malformed_model_output`. Tool calls
+from these failed turns are not executed or saved to the conversation history.
+
 ### Google Vertex AI
 
 Vertex can use a Google API key when available:

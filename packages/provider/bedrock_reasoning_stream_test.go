@@ -1,10 +1,12 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
 	"hash/crc32"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +22,86 @@ func bedrockReasoningFrame(payload string) []byte {
 	copy(frame[12:], payload)
 	binary.BigEndian.PutUint32(frame[len(frame)-4:], crc32.ChecksumIEEE(frame[:len(frame)-4]))
 	return frame
+}
+
+func TestBedrockStreamTermination(t *testing.T) {
+	for _, tc := range []struct {
+		name, reason, wantErr string
+		stop                  StopReason
+		wantTool              bool
+		truncate, cancel      bool
+	}{
+		{name: "missing stop", wantErr: "before messageStop", stop: StopError},
+		{name: "truncated metadata", reason: "tool_use", truncate: true, wantErr: "unexpected EOF", stop: StopError},
+		{name: "cancelled", cancel: true, stop: StopAborted},
+		{name: "malformed tool", reason: "malformed_tool_use", wantErr: "malformed_tool_use", stop: StopError},
+		{name: "malformed output", reason: "malformed_model_output", wantErr: "malformed_model_output", stop: StopError},
+		{name: "output limit", reason: "max_tokens", stop: StopLength},
+		{name: "normal end", reason: "end_turn", stop: StopEnd},
+		{name: "valid tool", reason: "tool_use", stop: StopToolUse, wantTool: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stream bytes.Buffer
+			for _, payload := range []string{
+				`{"contentBlockDelta":{"contentBlockIndex":0,"delta":{"text":"Working"}}}`,
+				`{"contentBlockStop":{"contentBlockIndex":0}}`,
+				`{"contentBlockStart":{"contentBlockIndex":1,"start":{"toolUse":{"toolUseId":"call-1","name":"edit"}}}}`,
+				`{"contentBlockDelta":{"contentBlockIndex":1,"delta":{"toolUse":{"input":"{\"path\":\"file.txt\"}"}}}}`,
+				`{"contentBlockStop":{"contentBlockIndex":1}}`,
+			} {
+				stream.Write(bedrockReasoningFrame(payload))
+			}
+			if tc.reason != "" {
+				stream.Write(bedrockReasoningFrame(`{"messageStop":{"stopReason":"` + tc.reason + `"}}`))
+				stream.Write(bedrockReasoningFrame(`{"metadata":{"usage":{"outputTokens":42}}}`))
+			}
+			if tc.truncate {
+				stream.Write(bedrockReasoningFrame(`{"metadata":{}}`)[:8])
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.cancel {
+				cancel()
+			}
+			out := make(chan Event, 16)
+			go (&bedrockClient{}).runStream(ctx, &http.Response{Body: io.NopCloser(&stream)}, Request{}, out)
+			var done EventDone
+			var doneCount, outputTokens int
+			for event := range out {
+				switch e := event.(type) {
+				case EventDone:
+					done, doneCount = e, doneCount+1
+				case EventUsage:
+					outputTokens = e.Usage.OutputTokens
+				}
+			}
+			if doneCount != 1 || done.Stop != tc.stop || (done.Err != nil) != (tc.wantErr != "") || (done.Err != nil && !strings.Contains(done.Err.Error(), tc.wantErr)) {
+				t.Fatalf("got %d terminal events, last: %+v", doneCount, done)
+			}
+			if tc.cancel {
+				if len(done.Message.Content) != 0 {
+					t.Fatalf("unexpected cancelled content: %+v", done.Message.Content)
+				}
+				return
+			}
+			wantBlocks := 1
+			if tc.wantTool {
+				wantBlocks++
+			}
+			if len(done.Message.Content) != wantBlocks || done.Message.Content[0] != (TextBlock{Text: "Working"}) {
+				t.Fatalf("unexpected replay content: %+v", done.Message.Content)
+			}
+			if tc.wantTool {
+				call, ok := done.Message.Content[1].(ToolCallBlock)
+				if !ok || call.ID != "call-1" || string(call.Arguments) != `{"path":"file.txt"}` {
+					t.Fatalf("unexpected tool call: %+v", done.Message.Content[1])
+				}
+			}
+			if tc.reason != "" && outputTokens != 42 {
+				t.Fatalf("output tokens = %d, want 42", outputTokens)
+			}
+		})
+	}
 }
 
 func TestBedrockReasoningIsNotReplayedToOtherProtocols(t *testing.T) {

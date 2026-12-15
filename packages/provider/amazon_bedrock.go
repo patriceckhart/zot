@@ -751,21 +751,29 @@ func (c *bedrockClient) runStream(ctx context.Context, resp *http.Response, req 
 	// State accumulated across deltas.
 	contentBlocks := map[int]*bedrockBlockState{}
 	stop := StopEnd
+	var stopErr error
+	var sawMessageStop bool
 	finalMsg := Message{Role: RoleAssistant, Time: time.Now()}
 	var usage Usage
 
 	for {
 		if ctx.Err() != nil {
-			stop = StopAborted
+			stop, stopErr = StopAborted, nil
 			break
 		}
 		evt, err := readEventStreamMessage(resp.Body)
 		if err != nil {
-			if err == io.EOF {
-				break
+			switch {
+			case ctx.Err() != nil:
+				stop, stopErr = StopAborted, nil
+			case err == io.EOF:
+				if !sawMessageStop {
+					stop, stopErr = StopError, fmt.Errorf("bedrock: stream closed before messageStop")
+				}
+			default:
+				stop, stopErr = StopError, err
 			}
-			out <- EventDone{Stop: StopError, Err: err, Message: finalMsg}
-			return
+			break
 		}
 		eventType := evt.headerString(":event-type")
 		if eventType == "" {
@@ -773,8 +781,8 @@ func (c *bedrockClient) runStream(ctx context.Context, resp *http.Response, req 
 		}
 		messageType := evt.headerString(":message-type")
 		if messageType == "exception" {
-			out <- EventDone{Stop: StopError, Err: fmt.Errorf("bedrock exception (%s): %s", evt.headerString(":exception-type"), string(evt.payload)), Message: finalMsg}
-			return
+			stop, stopErr = StopError, fmt.Errorf("bedrock exception (%s): %s", evt.headerString(":exception-type"), string(evt.payload))
+			break
 		}
 		switch eventType {
 		case "messageStart":
@@ -870,8 +878,14 @@ func (c *bedrockClient) runStream(ctx context.Context, resp *http.Response, req 
 			var d struct {
 				StopReason string `json:"stopReason"`
 			}
-			_ = unmarshalBedrockEventPayload(evt.payload, "messageStop", &d)
+			sawMessageStop = true
+			if err := unmarshalBedrockEventPayload(evt.payload, "messageStop", &d); err != nil || d.StopReason == "" {
+				stop, stopErr = StopError, fmt.Errorf("bedrock: invalid messageStop event")
+				continue
+			}
 			switch d.StopReason {
+			case "malformed_tool_use", "malformed_model_output":
+				stop, stopErr = StopError, fmt.Errorf("bedrock: %s", d.StopReason)
 			case "tool_use":
 				stop = StopToolUse
 			case "end_turn":
@@ -902,7 +916,18 @@ func (c *bedrockClient) runStream(ctx context.Context, resp *http.Response, req 
 			}
 		}
 	}
-	out <- EventDone{Stop: stop, Message: finalMsg}
+	// Only a successful tool_use stop can produce matching tool results.
+	// Never put orphaned calls in the replayable assistant message.
+	if stop != StopToolUse || stopErr != nil {
+		kept := finalMsg.Content[:0]
+		for _, block := range finalMsg.Content {
+			if _, isTool := block.(ToolCallBlock); !isTool {
+				kept = append(kept, block)
+			}
+		}
+		finalMsg.Content = kept
+	}
+	out <- EventDone{Stop: stop, Err: stopErr, Message: finalMsg}
 }
 
 const bedrockReasoningID = "amazon-bedrock-reasoning"
@@ -956,11 +981,17 @@ func (m *eventStreamMessage) headerString(name string) string { return m.headers
 
 // readEventStreamMessage reads one event-stream message from r. Returns
 // io.EOF when the stream is finished cleanly.
-func readEventStreamMessage(r io.Reader) (*eventStreamMessage, error) {
+func readEventStreamMessage(r io.Reader) (_ *eventStreamMessage, err error) {
 	var prelude [8]byte
 	if _, err := io.ReadFull(r, prelude[:]); err != nil {
 		return nil, err
 	}
+	// After the prelude, EOF is a truncated frame, not a clean stream end.
+	defer func() {
+		if err == io.EOF {
+			err = io.ErrUnexpectedEOF
+		}
+	}()
 	totalLen := binary.BigEndian.Uint32(prelude[0:4])
 	headersLen := binary.BigEndian.Uint32(prelude[4:8])
 	if totalLen < 16 || headersLen > totalLen-16 {
