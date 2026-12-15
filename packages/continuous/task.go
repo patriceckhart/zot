@@ -516,6 +516,15 @@ type TaskScheduler struct {
 	// would lose commits between selection and wait registration.
 	scanned uint64
 	wake    chan struct{}
+	// dispatched and seen make dispatch fair. selectRunnable scans tasks in
+	// key order, so tasks that finish at once (lost race, held abort) were
+	// picked again and again and starved every task after them, while Tick
+	// never returned. seen holds the tasks started in the current Tick (each
+	// at most once per Tick); dispatched holds the tasks started since the
+	// last full round and is cleared when nothing else is runnable, so every
+	// runnable task gets its turn.
+	dispatched map[string]bool
+	seen       map[string]bool
 }
 
 // lookup resolves a task kind through the registry, then Resolve.
@@ -564,6 +573,38 @@ func (s *TaskScheduler) Tick(ctx context.Context) (int, time.Time, error) {
 		prepared = n
 	}
 	var wake time.Time
+	s.mu.Lock()
+	if s.dispatched == nil {
+		s.dispatched = map[string]bool{}
+	}
+	s.seen = map[string]bool{}
+	s.mu.Unlock()
+	rounds := 0
+	progressed := 0
+	var firstErr error
+	// collect takes the results that are ready.
+	collect := func() {
+		for {
+			select {
+			case res := <-done:
+				switch {
+				case res.err == nil:
+					progressed++
+				case errors.Is(res.err, storage.ErrConflict), errors.Is(res.err, context.Canceled), errors.Is(res.err, context.DeadlineExceeded):
+					// Lost a race or was cancelled; the next pass retries from
+					// committed state. Count it so Run reselects immediately.
+					if ctx.Err() == nil {
+						progressed++
+					}
+				case firstErr == nil:
+					firstErr = res.err
+				}
+				continue
+			default:
+			}
+			return
+		}
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			break
@@ -590,6 +631,18 @@ func (s *TaskScheduler) Tick(ctx context.Context) (int, time.Time, error) {
 			wake = nextWake
 		}
 		if runnable.ID == "" {
+			// Everything runnable had its turn this round: start the next
+			// round once per Tick, then return.
+			s.mu.Lock()
+			more := len(s.dispatched) > 0 && rounds == 0
+			if more {
+				s.dispatched = map[string]bool{}
+			}
+			s.mu.Unlock()
+			if more {
+				rounds++
+				continue
+			}
 			break
 		}
 		if _, taken := s.r.claims.LoadOrStore(runnable.ID, s); taken {
@@ -608,6 +661,8 @@ func (s *TaskScheduler) Tick(ctx context.Context) (int, time.Time, error) {
 			break
 		}
 		s.active[runnable.ID] = cancelInv
+		s.dispatched[runnable.ID] = true
+		s.seen[runnable.ID] = true
 		// aborting marks invocations a later abort mark must not cancel:
 		// abort handlers themselves, and definitions that join on abort.
 		def, _ := s.definition(runnable)
@@ -626,28 +681,7 @@ func (s *TaskScheduler) Tick(ctx context.Context) (int, time.Time, error) {
 			s.mu.Unlock()
 		}(runnable)
 	}
-	progressed := 0
-	var firstErr error
-	for {
-		select {
-		case res := <-done:
-			switch {
-			case res.err == nil:
-				progressed++
-			case errors.Is(res.err, storage.ErrConflict), errors.Is(res.err, context.Canceled), errors.Is(res.err, context.DeadlineExceeded):
-				// Lost a race or was cancelled; the next pass retries from
-				// committed state. Count it so Run reselects immediately.
-				if ctx.Err() == nil {
-					progressed++
-				}
-			case firstErr == nil:
-				firstErr = res.err
-			}
-			continue
-		default:
-		}
-		break
-	}
+	collect()
 	return progressed + prepared, wake, firstErr
 }
 
@@ -834,6 +868,7 @@ func (s *TaskScheduler) selectRunnable(ctx context.Context, snap storage.Snapsho
 			}
 			s.mu.Lock()
 			_, active := s.active[t.ID]
+			active = active || s.dispatched[t.ID] || s.seen[t.ID]
 			s.mu.Unlock()
 			if active {
 				continue
