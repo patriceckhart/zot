@@ -234,7 +234,7 @@ Names containing `/`, uppercase letters, spaces, or path-like values such as `..
 | `reasoning` | Requires a catalog model marked as supporting reasoning. |
 | `vision` | Recognized, but currently fails closed because vision support is not represented in the model catalog. No model qualifies. |
 
-Unknown capabilities are rejected. Use `tools`, not the draft spelling `tool_calling`.
+Unknown capabilities are rejected. Use `tools`, not the draft spelling `tool_calling`. Discovered llama.cpp router models are not currently marked as reasoning-capable. Only require `reasoning` if the agent needs it.
 
 `model.min_context` requires a catalog model with at least that many context tokens. If your configured default falls below that minimum, `zot run` can select a different provider and prompt you to sign in even when plain `zot` works. If your agent does not need a minimum context window, omit this field. If you already packed the agent, rebuild the `.zot` file after editing `manifest.json`.
 

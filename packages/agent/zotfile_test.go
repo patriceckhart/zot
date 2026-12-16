@@ -252,6 +252,45 @@ func TestCheckZotfileMinVersion(t *testing.T) {
 	}
 }
 
+func TestZotfileChecksLlamaCPPRequirementsBeforeRuntime(t *testing.T) {
+	t.Setenv("ZOT_HOME", t.TempDir())
+	t.Setenv("LLAMA_BASE_URL", "")
+	t.Setenv("LLAMA_API_KEY", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/models" || r.Header.Get("Authorization") != "Bearer test-key" {
+			http.Error(w, "unexpected discovery request", http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"id":"zotfile-local-test","status":{"value":"loaded"},"meta":{"n_ctx":25000}}]}`)
+	}))
+	defer server.Close()
+	if err := AuthStoreFor().SetEndpointCredential("llama.cpp", server.URL, "test-key"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveConfig(Config{Provider: "llama.cpp", Model: "zotfile-local-test"}); err != nil {
+		t.Fatal(err)
+	}
+	var m ZotfileManifest
+	m.Model.Requires = []string{"tools"}
+	m.Model.Preferred = []string{"claude-opus-4-5"}
+	var args Args
+	if err := applyZotfileModelRequirements(&args, m); err != nil || args.Model != "" {
+		t.Fatalf("expected to retain configured llama.cpp model, got model %q, err %v", args.Model, err)
+	}
+
+	dir := writeTestZotfile(t, `{"zotfile":1,"name":"local-test","model":{"requires":["reasoning"]}}`)
+	t.Setenv("ZOT_AGENT_CONSENT", "")
+	// Use --yes on the first launch, then reuse the saved consent on the
+	// second launch so both approval paths can run without a terminal.
+	for _, yes := range []bool{true, false} {
+		args := Args{Provider: "llama.cpp", Model: "zotfile-local-test", BaseURL: server.URL, APIKey: "test-key", Yes: yes, CWD: dir}
+		err := runLocalZotfile(dir, args, "0.5.7")
+		if err == nil || !strings.Contains(err.Error(), "requires reasoning support") {
+			t.Fatalf("--yes=%v: expected a reasoning requirement error, got %v", yes, err)
+		}
+	}
+}
+
 func TestApplyZotfileModelRequirementsRejectsUnsupportedFields(t *testing.T) {
 	var m ZotfileManifest
 	m.Model.MinTier = "frontier"

@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -120,7 +121,7 @@ func runZotfileCommand(rawArgs []string, version string) (bool, error) {
 }
 
 func runLocalZotfile(ref string, args Args, version string) error {
-	prepareRuntimeCatalog()
+	loadRuntimeCatalog()
 	zf, cleanup, err := loadZotfile(ref)
 	if cleanup != nil {
 		defer cleanup()
@@ -172,6 +173,7 @@ func runLocalZotfile(ref string, args Args, version string) error {
 	args.AgentName = zf.Manifest.Name
 	args.AgentDataDir = agentData
 	args.PermissionSet = &perms
+	RefreshModelsAsync()
 	return runWithArgs(args, version)
 }
 
@@ -225,56 +227,110 @@ func applyZotfileModelRequirements(args *Args, m ZotfileManifest) error {
 	if m.Model.MinTier != "" {
 		return fmt.Errorf("model.min_tier is not supported by this zot version")
 	}
-	compatible := func(model provider.Model) bool {
+	unmet := func(model provider.Model) string {
 		if model.ContextWindow < minCtx {
-			return false
+			return fmt.Sprintf("requires at least %d context tokens, model has %d", minCtx, model.ContextWindow)
 		}
 		if requires["reasoning"] && !model.Reasoning {
-			return false
+			return "requires reasoning support, which is not marked in the model catalog"
 		}
 		// Every model exposed by the current catalog supports text and tools.
 		// Vision support is not represented in Model yet, so fail closed.
-		return !requires["vision"]
+		if requires["vision"] {
+			return "requires vision support, which is not represented in the model catalog"
+		}
+		return ""
 	}
 	if minCtx <= 0 && len(requires) == 0 {
 		return nil
 	}
+	cfg, _ := LoadConfig()
+	selectedProvider := args.Provider
+	if selectedProvider == "" {
+		selectedProvider = cfg.Provider
+	}
+	var discovered []provider.Model
+	if selectedProvider == provider.LlamaCPPProviderID {
+		// Fetch metadata before validating, not concurrently with the consent prompt.
+		discovered = discoverZotfileLlamaCPPModels(args)
+	}
+	findSelected := func(providerID, id string) (provider.Model, error) {
+		model, err := provider.FindModel(providerID, id)
+		if err == nil && model.Source == "user" {
+			return model, nil
+		}
+		if providerID == "" || providerID == provider.LlamaCPPProviderID {
+			for _, model := range discovered {
+				if model.ID == id {
+					return model, nil
+				}
+			}
+		}
+		return model, err
+	}
 	if args.Model != "" {
-		model, err := provider.FindModel(args.Provider, args.Model)
+		model, err := findSelected(args.Provider, args.Model)
 		if err != nil {
 			model, err = provider.FindModel("", args.Model)
 		}
 		if err != nil {
 			return nil
 		}
-		if !compatible(model) {
-			return fmt.Errorf("model %s does not satisfy the agent requirements", model.ID)
+		if reason := unmet(model); reason != "" {
+			return fmt.Errorf("model %s does not satisfy the agent requirements: %s", model.ID, reason)
 		}
 		return nil
 	}
-	cfg, _ := LoadConfig()
 	if cfg.Model != "" {
-		model, err := provider.FindModel(cfg.Provider, cfg.Model)
-		if err == nil && compatible(model) {
+		model, err := findSelected(cfg.Provider, cfg.Model)
+		if err == nil && unmet(model) == "" {
 			return nil
 		}
 	}
 	for _, id := range m.Model.Preferred {
 		model, err := provider.FindModel("", id)
-		if err == nil && compatible(model) {
+		if err == nil && unmet(model) == "" {
 			args.Provider = model.Provider
 			args.Model = model.ID
 			return nil
 		}
 	}
 	for _, model := range provider.Active() {
-		if compatible(model) {
+		if unmet(model) == "" {
 			args.Provider = model.Provider
 			args.Model = model.ID
 			return nil
 		}
 	}
 	return fmt.Errorf("no catalog model satisfies the agent requirements")
+}
+
+func discoverZotfileLlamaCPPModels(args *Args) []provider.Model {
+	if CheckProviderEnabled(provider.LlamaCPPProviderID) != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	baseURL, apiKey := args.BaseURL, args.APIKey
+	if baseURL == "" {
+		var err error
+		baseURL, apiKey, err = resolveLlamaCPPConfig(ctx, apiKeyCommandSkip)
+		if err != nil || baseURL == "" {
+			return nil
+		}
+		if args.APIKey != "" {
+			apiKey = args.APIKey
+		}
+	}
+	client, err := provider.NewLlamaCPPClient(baseURL, apiKey)
+	if err != nil {
+		return nil
+	}
+	models, err := client.List(ctx, false)
+	if err != nil {
+		return nil
+	}
+	return provider.LlamaCPPModels(models, client.ServerURL)
 }
 
 func prepareRuntimeCatalog() {
