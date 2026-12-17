@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"runtime"
@@ -17,10 +18,48 @@ func ClipboardCopySequence(text string) string {
 	return "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(text)) + "\x07"
 }
 
-// WriteClipboardText copies text using local clipboard clients. Caller can
-// fall back to ClipboardCopySequence when no local clipboard is available.
+// IsSSHSession reports whether the environment identifies an SSH session.
+func IsSSHSession() bool {
+	return os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != ""
+}
+
+// WriteTerminalClipboardText sends an OSC 52 request to the controlling terminal.
+// A successful write does not mean the client's clipboard was updated.
+func WriteTerminalClipboardText(ctx context.Context, text string) error {
+	return writeTerminalClipboardText(ctx, text, func() (io.WriteCloser, error) {
+		if runtime.GOOS == "windows" {
+			return nil, fmt.Errorf("/dev/tty is not supported on Windows")
+		}
+		return os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+	})
+}
+
+func writeTerminalClipboardText(ctx context.Context, text string, openTTY func() (io.WriteCloser, error)) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	tty, err := openTTY()
+	if err != nil {
+		return fmt.Errorf("clipboard request needs a controlling terminal: %w", err)
+	}
+	defer tty.Close()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	seq := ClipboardCopySequence(text)
+	n, err := io.WriteString(tty, seq)
+	if err == nil && n != len(seq) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
+		return fmt.Errorf("send terminal clipboard request: %w", err)
+	}
+	return nil
+}
+
+// WriteClipboardText copies text using local clipboard clients.
 func WriteClipboardText(ctx context.Context, text string) error {
-	if os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" {
+	if IsSSHSession() {
 		return fmt.Errorf("local clipboard unavailable over SSH")
 	}
 	var commands []clipboardTextCommand

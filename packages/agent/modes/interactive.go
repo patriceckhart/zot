@@ -5218,7 +5218,7 @@ func (i *Interactive) runSlash(ctx context.Context, cmd string) (done bool) {
 		}
 		i.openSessionOpsDialog()
 	case "/copy":
-		i.copyLastResponse(ctx, tui.WriteClipboardText)
+		i.copyLastResponse(ctx, tui.WriteClipboardText, tui.WriteTerminalClipboardText)
 	case "/swarm":
 		i.runSwarm(ctx, parts[1:])
 	default:

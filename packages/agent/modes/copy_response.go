@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/patriceckhart/zot/packages/provider"
+	"github.com/patriceckhart/zot/packages/tui"
 )
 
 func latestAssistantResponse(messages []provider.Message) string {
@@ -18,7 +19,7 @@ func latestAssistantResponse(messages []provider.Message) string {
 	return ""
 }
 
-func (i *Interactive) copyLastResponse(ctx context.Context, write func(context.Context, string) error) {
+func (i *Interactive) copyLastResponse(ctx context.Context, local, terminal func(context.Context, string) error) {
 	i.mu.Lock()
 	agent := i.agent
 	i.mu.Unlock()
@@ -31,10 +32,16 @@ func (i *Interactive) copyLastResponse(ctx context.Context, write func(context.C
 	case text == "":
 		failure = "/copy: no assistant response to copy"
 	default:
-		if err := write(ctx, text); err != nil {
+		write := local
+		notice = "assistant response copied to clipboard"
+		if tui.IsSSHSession() {
+			write = terminal
+			notice = "terminal clipboard request sent"
+		}
+		err := write(ctx, text)
+		if err != nil {
 			failure = "/copy: " + err.Error()
-		} else {
-			notice = "assistant response copied to clipboard"
+			notice = ""
 		}
 	}
 	i.mu.Lock()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,6 +19,30 @@ func TestClipboardCopySequence(t *testing.T) {
 	decoded, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil || string(decoded) != text {
 		t.Fatal("OSC 52 did not safely encode selected text")
+	}
+}
+
+func TestWriteTerminalClipboardText(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "terminal-output")
+	text := "Markdown 界\n\tindented"
+	if err := writeTerminalClipboardText(ctx, text, func() (io.WriteCloser, error) {
+		return os.Create(path)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != ClipboardCopySequence(text) {
+		t.Fatalf("terminal output = %q, err = %v", got, err)
+	}
+	if err := writeTerminalClipboardText(ctx, text, func() (io.WriteCloser, error) {
+		return nil, os.ErrNotExist
+	}); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "needs a controlling terminal") {
+		t.Fatalf("missing terminal error = %v", err)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := writeTerminalClipboardText(ctx, text, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation error = %v", err)
 	}
 }
 
