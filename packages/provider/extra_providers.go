@@ -183,6 +183,12 @@ func NewAtlara(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
 }
 
+// NewHopscotch: Hopscotch, an OpenAI Chat Completions-compatible router for
+// models from many vendors addressed as pinned provider/model IDs.
+func NewHopscotch(apiKey, baseURL string) Client {
+	return NewOpenAICompat("hopscotch", apiKey, baseURL, hopscotchDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"

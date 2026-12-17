@@ -393,6 +393,25 @@ var Catalog = []Model{
 		BaseURL: atlaraDefaultBaseURL,
 	},
 
+	// ---- Hopscotch ----
+	// Seed entries only: z-ai/glm-5.3 is the default returned by
+	// defaultModelForProvider so it resolves offline. Context windows and
+	// output limits from https://api.hopscotchlabs.ai/v1/models (2026-12-17).
+	// The list reports no reasoning flag, so requests send max_tokens and no
+	// reasoning_effort.
+	{
+		Provider: "hopscotch", ID: "z-ai/glm-5.3", DisplayName: "GLM-5.3 (Hopscotch)",
+		Input:         []string{"text"},
+		ContextWindow: 1000000, MaxOutput: 128000,
+		BaseURL: hopscotchDefaultBaseURL,
+	},
+	{
+		Provider: "hopscotch", ID: "anthropic/claude-sonnet-5-5", DisplayName: "Claude Sonnet 5.5 (Hopscotch)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1000000, MaxOutput: 128000,
+		BaseURL: hopscotchDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",
@@ -658,6 +677,7 @@ var (
 	active                []Model // live overlay merged in via SetLiveModels; nil = none yet
 	activeSet             bool    // true once SetLiveModels has run (even with empty live)
 	atlaraModelGeneration uint64
+	hopscotchGeneration   uint64
 	managedModels         []Model                        // ephemeral models exposed by local model managers
 	modelAvailability     = map[string]map[string]bool{} // account-specific, memory only
 )
@@ -815,6 +835,32 @@ func ClearAtlaraModels() {
 	defer activeMu.Unlock()
 	atlaraModelGeneration++
 	setManagedModelsForProviderLocked("atlara", nil)
+}
+
+// HopscotchModelGeneration returns the generation to capture before
+// resolving the credential for account model discovery.
+func HopscotchModelGeneration() uint64 {
+	activeMu.RLock()
+	defer activeMu.RUnlock()
+	return hopscotchGeneration
+}
+
+// PublishHopscotchModels ignores results from before a credential change.
+func PublishHopscotchModels(generation uint64, models []Model) {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	if generation == hopscotchGeneration {
+		setManagedModelsForProviderLocked("hopscotch", models)
+	}
+}
+
+// ClearHopscotchModels drops account models and invalidates in-flight
+// discovery.
+func ClearHopscotchModels() {
+	activeMu.Lock()
+	defer activeMu.Unlock()
+	hopscotchGeneration++
+	setManagedModelsForProviderLocked("hopscotch", nil)
 }
 
 func setManagedModelsForProviderLocked(providerID string, models []Model) {

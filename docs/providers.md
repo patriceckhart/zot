@@ -367,6 +367,7 @@ show instructions and should be configured with environment variables.
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Atlara | `ATLARA_API_KEY` | `atlara` |
+| Hopscotch | `HOPSCOTCH_API_KEY` | `hopscotch` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -711,6 +712,33 @@ https://cloud.atlara.ai/docs.
 ```bash
 export ATLARA_API_KEY=...
 zot --provider atlara --model GLM-5.3
+```
+
+## Hopscotch
+
+Use `HOPSCOTCH_API_KEY` or `/login` with provider `hopscotch`. Hopscotch is an
+OpenAI-compatible LLM router at `https://api.hopscotchlabs.ai/v1`; zot uses its
+Chat Completions endpoint. Model IDs are always pinned `provider/model`
+(`z-ai/glm-5.3`, `anthropic/claude-sonnet-5-5`); a bare ID is rejected by the
+API. The offline default is `z-ai/glm-5.3`.
+
+Hopscotch's model list requires a key. When a key is configured, catalog
+discovery adds models that support Chat Completions to `/model`, with the
+context window and output limit the list reports; embedding, image, audio and
+video models are excluded. Without a reported window, the defaults are 32,768
+tokens of context and 4,096 tokens of output. The list has no reasoning flag,
+so zot sends `max_tokens` and no `reasoning_effort`. The account list is kept
+in memory only and cleared on `/logout` or successful key replacement. `/login`
+checks the key against the key usage endpoint.
+
+Some routed models have their own limits: Claude 5.5 models reject a custom
+`--temperature`, and Gemini models reject some tool schemas, so prefer a
+non-Gemini model for tool use. Keys come from https://platform.hopscotchlabs.ai/keys;
+docs are at https://docs.hopscotchlabs.ai/integrations/overview.
+
+```bash
+export HOPSCOTCH_API_KEY=...
+zot --provider hopscotch --model z-ai/glm-5.3
 ```
 
 ## Local LM Studio server

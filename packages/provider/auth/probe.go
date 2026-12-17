@@ -170,6 +170,13 @@ func probeAPIKey(ctx context.Context, provider, key string, c *http.Client) erro
 			return err
 		}
 		req.Header.Set("authorization", "Bearer "+key)
+	case "hopscotch":
+		// The key usage endpoint is small; the model list is over 1 MB.
+		req, err = http.NewRequestWithContext(ctx, "GET", "https://api.hopscotchlabs.ai/v1/key/usage", nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("authorization", "Bearer "+key)
 	case "huggingface":
 		req, err = http.NewRequestWithContext(ctx, "GET", "https://router.huggingface.co/v1/models", nil)
 		if err != nil {
