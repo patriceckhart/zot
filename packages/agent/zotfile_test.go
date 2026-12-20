@@ -261,7 +261,7 @@ func TestZotfileChecksLlamaCPPRequirementsBeforeRuntime(t *testing.T) {
 			http.Error(w, "unexpected discovery request", http.StatusBadRequest)
 			return
 		}
-		_, _ = io.WriteString(w, `{"data":[{"id":"zotfile-local-test","status":{"value":"loaded"},"meta":{"n_ctx":25000}}]}`)
+		_, _ = io.WriteString(w, `{"data":[{"id":"zotfile-local-test","status":{"value":"loaded"},"meta":{"n_ctx":25000}},{"id":"zotfile-local-reasoning","tags":["reasoning"],"status":{"value":"loaded"},"meta":{"n_ctx":25000}}]}`)
 	}))
 	defer server.Close()
 	if err := AuthStoreFor().SetEndpointCredential("llama.cpp", server.URL, "test-key"); err != nil {
@@ -276,6 +276,15 @@ func TestZotfileChecksLlamaCPPRequirementsBeforeRuntime(t *testing.T) {
 	var args Args
 	if err := applyZotfileModelRequirements(&args, m); err != nil || args.Model != "" {
 		t.Fatalf("expected to retain configured llama.cpp model, got model %q, err %v", args.Model, err)
+	}
+
+	if err := SaveConfig(Config{Provider: "llama.cpp", Model: "zotfile-local-reasoning"}); err != nil {
+		t.Fatal(err)
+	}
+	m.Model.Requires = append(m.Model.Requires, "reasoning")
+	err := applyZotfileModelRequirements(&args, m)
+	if err != nil || args.Provider != "" || args.Model != "" {
+		t.Fatalf("expected to retain configured reasoning model, got provider %q, model %q, err %v", args.Provider, args.Model, err)
 	}
 
 	dir := writeTestZotfile(t, `{"zotfile":1,"name":"local-test","model":{"requires":["reasoning"]}}`)

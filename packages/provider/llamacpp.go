@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -29,6 +30,7 @@ const (
 type LlamaCPPModel struct {
 	ID        string   `json:"id"`
 	Aliases   []string `json:"aliases,omitempty"`
+	Tags      []string `json:"tags,omitempty"`
 	Source    string   `json:"source,omitempty"`
 	CanRemove bool     `json:"can_remove,omitempty"`
 	Status    struct {
@@ -455,7 +457,8 @@ func LlamaCPPModels(models []LlamaCPPModel, serverURL string) []Model {
 		out = append(out, Model{
 			Provider: LlamaCPPProviderID, ID: entry.ID, DisplayName: entry.ID,
 			ContextWindow: contextWindow, MaxOutput: maxOutput,
-			BaseURL: baseURL, Source: "live",
+			Reasoning: slices.Contains(entry.Tags, "reasoning"),
+			BaseURL:   baseURL, Source: "live",
 		})
 	}
 	return out
