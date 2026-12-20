@@ -275,7 +275,7 @@ func defaultModelForProvider(prov string) string {
 var knownProviders = []string{
 	"anthropic", "openai", "openai-codex", "openai-responses", "kimi", "deepseek", "google", "ollama", provider.LlamaCPPProviderID, provider.LMStudioProviderID,
 	"moonshotai", "moonshotai-cn", provider.QwenTokenPlanID, provider.QwenTokenPlanCNID, provider.QwenTokenPlanIndividualID, provider.QwenTokenPlanIndividualCNID,
-	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "martllm", "impact-relay", "atlascloud", "atlara", "scrokroad",
+	"cerebras", "groq", "xai", "together", "huggingface", "openrouter", "gondola", "yolo-auto", "cheaperinference", "opper", "runcrate", "cloudgpu", "martllm", "impact-relay", "atlascloud", "atlara",
 	"mistral", "zai",
 	"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
 	"minimax", "minimax-cn",
@@ -283,6 +283,7 @@ var knownProviders = []string{
 	"opencode", "opencode-go",
 	"amazon-bedrock", "google-vertex", "azure-openai-responses",
 	"github-copilot", "cloudflare-workers-ai", "cloudflare-ai-gateway",
+	"scrokroad",
 }
 
 func isKnownProvider(name string) bool {

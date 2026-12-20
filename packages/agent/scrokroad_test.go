@@ -63,6 +63,31 @@ func TestScrokroadDefaultResolvesOffline(t *testing.T) {
 	}
 }
 
+// Adding a Scrokroad key must not change which provider an existing setup
+// falls back to.
+func TestScrokroadDoesNotPreemptOtherProviders(t *testing.T) {
+	if last := knownProviders[len(knownProviders)-1]; last != "scrokroad" {
+		t.Errorf("last fallback provider = %q, want scrokroad", last)
+	}
+	t.Setenv("ZOT_HOME", t.TempDir())
+	if err := SetKimiCLIFallbackDisabled(true); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_OAUTH_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "DEEPSEEK_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("AWS_BEARER_TOKEN_BEDROCK", "test-bedrock-token")
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("SCROKROAD_API_KEY", "test-key")
+	r, err := Resolve(Args{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Provider != "amazon-bedrock" {
+		t.Errorf("provider = %q, want amazon-bedrock", r.Provider)
+	}
+}
+
 func TestScrokroadRefreshNeedsCredential(t *testing.T) {
 	for _, freshCache := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fresh-shared-cache=%t", freshCache), func(t *testing.T) {
