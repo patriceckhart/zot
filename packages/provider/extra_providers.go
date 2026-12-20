@@ -183,6 +183,12 @@ func NewAtlara(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
 }
 
+// NewScrokroad: Scrokroad, an OpenAI Chat Completions-compatible gateway for
+// open-weight models, including uncensored variants, addressed by bare IDs.
+func NewScrokroad(apiKey, baseURL string) Client {
+	return NewOpenAICompat("scrokroad", apiKey, baseURL, scrokroadDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"

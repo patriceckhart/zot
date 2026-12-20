@@ -367,6 +367,7 @@ show instructions and should be configured with environment variables.
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Atlara | `ATLARA_API_KEY` | `atlara` |
+| Scrokroad | `SCROKROAD_API_KEY` | `scrokroad` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -711,6 +712,35 @@ https://cloud.atlara.ai/docs.
 ```bash
 export ATLARA_API_KEY=...
 zot --provider atlara --model GLM-5.3
+```
+
+## Scrokroad
+
+Use `SCROKROAD_API_KEY` or `/login` with provider `scrokroad`. Scrokroad is an
+OpenAI-compatible gateway at `https://api.scrokroad.com/v1` for open-weight
+models, including uncensored variants, paid from prepaid USD credits. Model IDs
+are bare names such as `glm-5.3-uncensored`, and the offline default is
+`deepseek-v4.1-flash-uncensored`.
+
+Scrokroad's model list requires a key. When a key is configured, catalog
+discovery adds its tool-capable models to `/model`, including context windows,
+vision, reasoning, and token prices (including cache-read rates). Output is
+capped at 32,768 tokens or the model's published limit, whichever is smaller,
+because Scrokroad holds the maximum cost of a request while it runs. If the
+shared catalog cache has no Scrokroad models, discovery runs even while that
+cache is fresh. The key probe uses the same list, so a mistyped key is reported
+by `/login`. Until discovery has run, zot has no prices for Scrokroad and shows
+its cost as zero.
+
+Explicit and saved model IDs are preserved before discovery finishes and are
+validated by the API. Without catalog metadata, requests use a conservative
+4,096-token output limit. Keys come from https://scrokroad.com/dashboard/keys,
+prices are listed at https://scrokroad.com/pricing, and use is subject to
+https://scrokroad.com/acceptable-use.
+
+```bash
+export SCROKROAD_API_KEY=...
+zot --provider scrokroad --model glm-5.3-uncensored
 ```
 
 ## Local LM Studio server
