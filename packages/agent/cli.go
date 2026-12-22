@@ -1644,6 +1644,7 @@ func runInteractive(ctx context.Context, args Args, version string) error {
 		LMStudioConfigured:          LMStudioConfigured,
 		RefreshCustomProviderModels: RefreshCustomProviderModels,
 		RefreshAtlaraModels:         refreshAtlaraModels,
+		RefreshHopscotchModels:      refreshHopscotchModels,
 		CustomDiscoveryConfigured:   CustomDiscoveryConfigured,
 		BuildAgent:                  buildAgent,
 		BuildAgentAfterLogin:        buildAgentAfterLogin,
