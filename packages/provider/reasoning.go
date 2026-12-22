@@ -50,8 +50,7 @@ func defaultReasoningLevels(model Model) []string {
 		}
 		return []string{"", "high"}
 	}
-	// Opus 5.5 and Sonnet 5.5 always use adaptive thinking, including at
-	// their lowest effort.
+	// Always-on models use adaptive thinking even at their lowest effort.
 	if alwaysOnAdaptiveThinking(id) || miniMaxEffortModel(model) {
 		return []string{"low", "medium", "high", "xhigh", "max"}
 	}
@@ -109,7 +108,8 @@ func alwaysOnAdaptiveThinking(id string) bool {
 		id = id[i+len("anthropic."):]
 	}
 	switch id {
-	case "claude-opus-5-5", "claude-opus-5.5", "claude-sonnet-5-5", "claude-sonnet-5.5":
+	case "claude-opus-5-5", "claude-opus-5.5", "claude-sonnet-5-5", "claude-sonnet-5.5",
+		"claude-opus-5-6", "claude-sonnet-5-6":
 		return true
 	}
 	return false
