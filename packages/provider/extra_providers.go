@@ -183,6 +183,12 @@ func NewAtlara(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
 }
 
+// NewTrustedRouter: TrustedRouter, an OpenAI Chat Completions-compatible
+// gateway for models from many vendors addressed as vendor/model IDs.
+func NewTrustedRouter(apiKey, baseURL string) Client {
+	return NewOpenAICompat("trustedrouter", apiKey, baseURL, trustedrouterDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"

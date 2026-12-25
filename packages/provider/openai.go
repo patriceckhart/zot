@@ -35,9 +35,13 @@ func setOpenCodeSessionHeader(httpReq *http.Request, providerName, sessionID str
 }
 
 // setAttributionHeaders identifies zot to gateways that rank or classify
-// calling apps. Only OpenRouter documents support for these headers, so they
-// are sent when either the provider name or the endpoint itself is OpenRouter.
+// calling apps. The full OpenRouter set is sent when either the provider name
+// or the endpoint itself is OpenRouter; TrustedRouter gets the URL and title.
 func (c *openaiClient) setAttributionHeaders(httpReq *http.Request) {
+	if c.Name() == "trustedrouter" {
+		setTrustedRouterAttribution(httpReq)
+		return
+	}
 	if c.Name() != "openrouter" && !isOpenRouterURL(httpReq.URL) {
 		return
 	}
@@ -231,7 +235,7 @@ func (c *openaiClient) modelMetadata(id string) Model {
 	if m, err := FindModel(c.Name(), id); err == nil {
 		return m
 	}
-	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" || c.Name() == "atlara" {
+	if c.Name() == "cloudgpu" || c.Name() == "impact-relay" || c.Name() == "atlascloud" || c.Name() == "atlara" || c.Name() == "trustedrouter" {
 		// Another provider's metadata does not describe this endpoint's
 		// supported wire fields or limits.
 		return Model{
