@@ -619,7 +619,7 @@ zot --provider cloudgpu --model glm-5.2
 
 Use `MARTLLM_API_KEY` or `/login` with provider `martllm`. MartLLM is an
 OpenAI-compatible gateway at `https://api.martllm.com/v1` with models from
-OpenAI, Anthropic, Google, DeepSeek, Qwen, GLM, Kimi and others. Model IDs are
+Google, DeepSeek, Qwen, GLM, Kimi and others. Model IDs are
 `vendor/model`, and the offline default is `deepseek/deepseek-v4-flash`.
 
 MartLLM was called UberLLM before, and the provider id `uberllm` still works as
@@ -644,7 +644,7 @@ https://martllm.com/models.
 
 ```bash
 export MARTLLM_API_KEY=...
-zot --provider martllm --model anthropic/claude-sonnet-4.6
+zot --provider martllm --model deepseek/deepseek-v4-pro
 ```
 
 ## Impact Relay
