@@ -176,6 +176,9 @@ func probeAPIKey(ctx context.Context, provider, key string, c *http.Client) erro
 			return err
 		}
 		req.Header.Set("authorization", "Bearer "+key)
+		// Keep in sync with setTrustedRouterAttribution in packages/provider.
+		req.Header.Set("HTTP-Referer", "https://www.zot.sh")
+		req.Header.Set("X-Title", "zot")
 	case "huggingface":
 		req, err = http.NewRequestWithContext(ctx, "GET", "https://router.huggingface.co/v1/models", nil)
 		if err != nil {

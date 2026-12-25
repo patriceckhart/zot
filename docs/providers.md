@@ -514,9 +514,9 @@ https://openrouter.ai/docs/app-attribution:
 
 Requests are attributed when the provider is `openrouter` or when the request
 targets `openrouter.ai` (including subdomains), so a custom or `models.json`
-provider pointed at OpenRouter is attributed too. Other gateways never receive
-these headers. Attribution is metadata only; it never affects whether a
-request succeeds.
+provider pointed at OpenRouter is attributed too. TrustedRouter receives only
+`HTTP-Referer` and `X-Title`; other gateways never receive these headers.
+Attribution is metadata only; it never affects whether a request succeeds.
 
 - https://openrouter.ai/apps
 
@@ -747,8 +747,9 @@ key is reported by the first request rather than by `/login`.
 Explicit and saved `vendor/model` IDs are preserved before discovery finishes
 and are validated by the API. Without catalog metadata, requests use a
 conservative 4,096-token output limit. Keys come from
-https://trustedrouter.com/console/api-keys; docs are at
-https://trustedrouter.com/docs.
+https://trustedrouter.com/console/api-keys?utm_source=zot; docs are at
+https://trustedrouter.com/docs?utm_source=zot. Requests to TrustedRouter send
+`X-Title: zot` and `HTTP-Referer: https://www.zot.sh`.
 
 ```bash
 export TRUSTEDROUTER_API_KEY=...

@@ -35,6 +35,9 @@ func TestDiscoverTrustedRouterMapsChatModels(t *testing.T) {
 		if r.Header.Get("Authorization") != "" {
 			t.Error("public catalog request carried a credential")
 		}
+		if r.Header.Get("X-Title") != "zot" || r.Header.Get("HTTP-Referer") != "https://www.zot.sh" {
+			t.Errorf("attribution headers = %v", r.Header)
+		}
 		w.Header().Set("content-type", "application/json")
 		fmt.Fprint(w, body)
 	}))
@@ -71,6 +74,20 @@ func TestDiscoverTrustedRouterMapsChatModels(t *testing.T) {
 	}
 	if wire.Model != glm.ID || wire.MaxCompletionTok == nil || *wire.MaxCompletionTok != 131072 || wire.ReasoningEffort != "high" {
 		t.Errorf("wire request = %+v", wire)
+	}
+}
+
+func TestTrustedRouterRequestAttribution(t *testing.T) {
+	req, err := http.NewRequest(http.MethodPost, trustedrouterDefaultBaseURL+"/chat/completions", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	NewTrustedRouter("test-key", "").(*openaiClient).setAttributionHeaders(req)
+	if req.Header.Get("X-Title") != "zot" || req.Header.Get("HTTP-Referer") != "https://www.zot.sh" {
+		t.Errorf("attribution headers = %v", req.Header)
+	}
+	if req.Header.Get("X-OpenRouter-Title") != "" || req.Header.Get("X-OpenRouter-Categories") != "" {
+		t.Errorf("OpenRouter-only headers sent: %v", req.Header)
 	}
 }
 

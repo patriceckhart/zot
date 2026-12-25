@@ -24,6 +24,7 @@ func DiscoverTrustedRouter(ctx context.Context, baseURL string) ([]Model, error)
 	if err != nil {
 		return nil, err
 	}
+	setTrustedRouterAttribution(req)
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("trustedrouter discover: %w", err)
