@@ -67,6 +67,8 @@ func ProviderLabel(id string) string {
 		return "Atlas Cloud"
 	case "atlara":
 		return "Atlara"
+	case "trustedrouter":
+		return "TrustedRouter"
 	case "mistral":
 		return "Mistral"
 	case "zai":

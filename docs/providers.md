@@ -381,6 +381,7 @@ show instructions and should be configured with environment variables.
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Atlara | `ATLARA_API_KEY` | `atlara` |
+| TrustedRouter | `TRUSTEDROUTER_API_KEY` | `trustedrouter` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -725,6 +726,33 @@ https://cloud.atlara.ai/docs.
 ```bash
 export ATLARA_API_KEY=...
 zot --provider atlara --model GLM-5.3
+```
+
+## TrustedRouter
+
+Use `TRUSTEDROUTER_API_KEY` or `/login` with provider `trustedrouter`.
+TrustedRouter is an OpenAI-compatible gateway at
+`https://api.trustedrouter.com/v1` with models from OpenAI, Anthropic, Google,
+DeepSeek, Qwen, GLM, Kimi and others. Model IDs are `vendor/model`, and the
+offline default is `deepseek/deepseek-v4-flash`.
+
+TrustedRouter's model list is public. When a TrustedRouter key is configured,
+catalog discovery adds its tool-capable chat models to `/model`, including
+published context/output limits, vision, reasoning, and token prices (including
+published cache-read rates). If the shared catalog cache has no TrustedRouter
+models, discovery runs even while that cache is fresh. Image, video, audio, and
+embedding models are excluded. The key probe uses the same list, so a mistyped
+key is reported by the first request rather than by `/login`.
+
+Explicit and saved `vendor/model` IDs are preserved before discovery finishes
+and are validated by the API. Without catalog metadata, requests use a
+conservative 4,096-token output limit. Keys come from
+https://trustedrouter.com/console/api-keys; docs are at
+https://trustedrouter.com/docs.
+
+```bash
+export TRUSTEDROUTER_API_KEY=...
+zot --provider trustedrouter --model z-ai/glm-5.3
 ```
 
 ## Local LM Studio server

@@ -99,6 +99,7 @@ func TestDiscoverSelectedModelsAdapters(t *testing.T) {
 		{"atlascloud", "/v1/models", "", `{"data":[{"id":"synthetic/chat","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"text"}]}]}`, false},
 		{"martllm", "/v1/models", "", `{"data":[{"id":"synthetic-chat","input_modalities":["text"],"output_modalities":["text"],"supports_tools":true}]}`, true},
 		{"impact-relay", "/v1/models", "", `{"data":[{"id":"synthetic-chat","capabilities":["tools"],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}}]}`, true},
+		{"trustedrouter", "/v1/models", "", `{"data":[{"id":"synthetic/chat","architecture":{"input_modalities":["text"],"output_modalities":["text"]},"supported_parameters":["tools"],"trustedrouter":{"supports_chat":true}}]}`, true},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			var calls atomic.Int32
