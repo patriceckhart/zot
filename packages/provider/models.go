@@ -449,6 +449,12 @@ var Catalog = []Model{
 		PriceInput: 4, PriceOutput: 20, PriceCacheRead: 0.2, PriceCacheWrite: 5,
 	},
 	{
+		Provider: "anthropic", ID: "claude-opus-5-6", DisplayName: "Claude Opus 5.6",
+		ContextWindow: 1000000, MaxOutput: 128000, Reasoning: true, AdaptiveThinking: true,
+		Input:      []string{"text", "image"},
+		PriceInput: 4, PriceOutput: 20, PriceCacheRead: 0.2, PriceCacheWrite: 5,
+	},
+	{
 		Provider: "anthropic", ID: "claude-sonnet-4-6", DisplayName: "Claude Sonnet 4.6",
 		ContextWindow: 1000000, MaxOutput: 64000, Reasoning: true,
 		PriceInput: 3, PriceOutput: 15, PriceCacheRead: 0.3, PriceCacheWrite: 3.75,
@@ -458,6 +464,12 @@ var Catalog = []Model{
 		Provider: "anthropic", ID: "claude-sonnet-5", DisplayName: "Claude Sonnet 5",
 		ContextWindow: 1000000, MaxOutput: 128000, Reasoning: true, AdaptiveThinking: true,
 		PriceInput: 2, PriceOutput: 10, PriceCacheRead: 0.2, PriceCacheWrite: 2.5,
+	},
+	{
+		Provider: "anthropic", ID: "claude-sonnet-5-6", DisplayName: "Claude Sonnet 5.6",
+		ContextWindow: 1000000, MaxOutput: 128000, Reasoning: true, AdaptiveThinking: true,
+		Input:      []string{"text", "image"},
+		PriceInput: 2, PriceOutput: 10, PriceCacheRead: 0.1, PriceCacheWrite: 2.5,
 	},
 	{
 		Provider: "anthropic", ID: "claude-fable-5", DisplayName: "Claude Fable 5",

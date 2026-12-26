@@ -218,6 +218,20 @@ September 1, 2026, except for individual annual Copilot Pro and Pro+ subscribers
 Eligible subscribers can add it through `$ZOT_HOME/models.json`.
 See [GitHub's model retirement history and plan exceptions](https://docs.github.com/en/copilot/reference/ai-models/supported-models#model-retirement-history).
 
+## Claude Opus 5.6 and Sonnet 5.6
+
+Select either model on the direct Anthropic provider:
+
+```bash
+zot --provider anthropic --model claude-opus-5-6 --reasoning max
+zot --provider anthropic --model claude-sonnet-5-6 --reasoning high
+```
+
+Both models support a 1,000,000-token context window and up to 128,000 output
+tokens. Adaptive thinking is always on, with `low`, `medium`, `high`, `xhigh`,
+and `max` effort levels. An unset effort, `off`, or `minimum` uses `low`.
+Temperature is not sent. The default Anthropic model remains Sonnet 5.5.
+
 ## Claude Fable 5.2
 
 Select the bundled Anthropic model with:
