@@ -393,6 +393,19 @@ var Catalog = []Model{
 		BaseURL: atlaraDefaultBaseURL,
 	},
 
+	// ---- Scrokroad ----
+	// Seed entry only: deepseek-v4.1-flash-uncensored is the default returned
+	// by defaultModelForProvider so it resolves offline. Context window from
+	// https://scrokroad.com/pricing.json (2026-12-20); output is capped at
+	// scrokroadDiscoveryMaxOutput. Prices are left out because they can
+	// change: discovery fills them in.
+	{
+		Provider: "scrokroad", ID: "deepseek-v4.1-flash-uncensored", DisplayName: "DeepSeek V4.1 Flash 1214 Uncensored (Scrokroad)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1048576, MaxOutput: scrokroadDiscoveryMaxOutput, Reasoning: true,
+		BaseURL: scrokroadDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",
