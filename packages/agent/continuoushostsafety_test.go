@@ -45,6 +45,8 @@ func TestContinuousServeSafeHost(t *testing.T) {
 	}
 	home := t.TempDir()
 	t.Setenv("ZOT_HOME", home)
+	// Calling serve directly skips Run's process markers.
+	t.Setenv("ZOT_AGENT", "1")
 	t.Setenv("OPENAI_API_KEY", "synthetic-key")
 	auth := filepath.Join(home, "auth.json")
 	if err := os.WriteFile(auth, []byte(`{}`), 0o600); err != nil {
@@ -78,9 +80,13 @@ func TestContinuousServeSafeHost(t *testing.T) {
 	}
 	pw.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	served := make(chan error, 1)
+	defer func() {
+		cancel()
+		<-served
+	}()
 	go func() {
+		defer close(served)
 		// The descriptor belongs to serve from here on.
 		served <- runContinuousServe(ctx, []string{"--store", filepath.Join(t.TempDir(), "store"), "--durability", "process", "--socket", sock,
 			"--token-fd", strconv.Itoa(int(pr.Fd())), "--approval-policy", policy, "--safe-env", "--provider", "openai", "--model", "gpt-4o-mini",

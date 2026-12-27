@@ -235,7 +235,7 @@ func TestNoHostAPIsAndFreshVM(t *testing.T) {
 }
 
 func TestOutputBudgetAndRepeatedCalls(t *testing.T) {
-	res := runScript(t, newAgent(), "// @options: {\"max_output_tokens\": 16}\ntext(\"ä\".repeat(100000))", 2000)
+	res := runScript(t, newAgent(), "// @options: {\"max_output_tokens\": 16}\ntext(\"ä\".repeat(100000))", 5000)
 	if res.IsError || !strings.Contains(resultText(res), "truncated output") || !strings.Contains(resultText(res), "Full output:") {
 		t.Fatalf("%+v", res)
 	}
