@@ -26,8 +26,10 @@ import (
 //
 // Methods (request params and response data in JSON):
 //
-//	hello            {token}                           -> {role, version}
+//	hello            {token}                           -> {role, version, protocol_version, min_client_version, capabilities}
 //	runtime.status   {}                                -> Status + blocked run IDs
+//	runtime.watch    {after}                           -> streams event {type:"overview", overview} until cancelled
+//	runtime.shutdown {wait, force}                     -> {stopping, blockers}
 //	model.list       {provider, available}             -> {provider, models}
 //	conversation.create  {workspace, config}           -> Conversation
 //	conversation.list    {after, limit}                -> {conversations, revision, after}
@@ -47,10 +49,19 @@ import (
 //	recovery.unblock     {run_id}                      -> {}
 //	watch.cancel         {watch_id}                    -> {}
 //
+// ProtocolVersion is raised for every addition a client may depend on.
+// MinClientVersion is the oldest protocol a client may speak. Additions are
+// also announced as capabilities, which clients should prefer.
+//
 // Roles: read (snapshot, watch, list, get, status), submit (+submit,
 // configure, compact, reset, fork), admin (+abort, unblock, create). A token
 // grants the role it was configured with. Without a token the connection is
 // admin, which is only acceptable on a private local socket.
+
+const (
+	ProtocolVersion  = 2
+	MinClientVersion = 1
+)
 
 // Role is a client capability level.
 type Role string
@@ -73,13 +84,13 @@ func ValidRole(r Role) bool {
 
 func (r Role) allows(method string) bool {
 	switch method {
-	case "hello", "runtime.status", "model.list", "conversation.list", "conversation.snapshot", "conversation.watch", "submission.get", "submission.wait", "usage.get", "recovery.preview", "watch.cancel", "approval.get", "approval.list", "task.get", "task.list", "task.view", "document.read", "budget.get", "conversation.search", "memo.get", "prompt.records", "prompt.section", "partial.get", "outbox.list":
+	case "hello", "runtime.status", "runtime.watch", "model.list", "conversation.list", "conversation.snapshot", "conversation.watch", "submission.get", "submission.wait", "usage.get", "recovery.preview", "watch.cancel", "approval.get", "approval.list", "task.get", "task.list", "task.view", "document.read", "budget.get", "conversation.search", "memo.get", "prompt.records", "prompt.section", "partial.get", "outbox.list":
 		return true
 	case "conversation.create", "conversation.submit", "conversation.configure", "conversation.rename", "conversation.compact", "conversation.reset", "conversation.fork", "document.write", "memo.set":
 		return r == RoleSubmit || r == RoleApprove || r == RoleAdmin
 	case "approval.decide":
 		return r == RoleApprove || r == RoleAdmin
-	case "conversation.abort", "recovery.unblock", "task.abort", "task.retry-cleanup", "budget.set", "runtime.reload", "runtime.retain", "outbox.ack", "submission.withdraw", "submission.reorder":
+	case "conversation.abort", "recovery.unblock", "task.abort", "task.retry-cleanup", "budget.set", "runtime.reload", "runtime.retain", "runtime.shutdown", "outbox.ack", "submission.withdraw", "submission.reorder":
 		return r == RoleAdmin
 	}
 	return false
@@ -122,6 +133,27 @@ type HostServer struct {
 	// SearchIndex accelerates conversation.search text queries when set.
 	// Results are identical to the sequential scan.
 	SearchIndex *SearchIndex
+	// ApprovalPolicy is the active policy reported by runtime.status. It is
+	// informational: enforcement is ExecutionOptions.Approver.
+	ApprovalPolicy *ApprovalPolicy
+	// Shutdown ends the host process after runtime.shutdown was accepted and
+	// answered. Nil reports unsupported.
+	Shutdown func()
+}
+
+// capabilities is the stable feature map of hello and runtime.status.
+func (s *HostServer) capabilities() map[string]bool {
+	return map[string]bool{
+		"attachments":     true,
+		"models":          true,
+		"providers":       s.AvailableModels != nil,
+		"approval_policy": s.ApprovalPolicy != nil,
+		"runtime_watch":   true,
+		"view_partials":   true,
+		"shutdown":        s.Shutdown != nil,
+		"reload":          s.Reload != nil,
+		"documents":       s.Documents != nil,
+	}
 }
 
 var ErrUnsupported = errors.New("continuous: unsupported capability")
@@ -233,7 +265,7 @@ func (s *HostServer) ServeConn(ctx context.Context, conn io.ReadWriteCloser) {
 				return
 			}
 			c.role = role
-			c.write(hostResponse{ID: req.ID, Type: "response", Method: req.Method, Success: true, Data: map[string]any{"role": role, "version": s.Version}})
+			c.write(hostResponse{ID: req.ID, Type: "response", Method: req.Method, Success: true, Data: map[string]any{"role": role, "version": s.Version, "protocol_version": ProtocolVersion, "min_client_version": MinClientVersion, "capabilities": s.capabilities()}})
 			continue
 		}
 		if !c.role.allows(req.Method) {
@@ -243,7 +275,7 @@ func (s *HostServer) ServeConn(ctx context.Context, conn io.ReadWriteCloser) {
 		// Blocking methods run concurrently so a watch or wait never stalls
 		// the connection. Short methods run inline to preserve ordering.
 		switch req.Method {
-		case "conversation.watch", "submission.wait":
+		case "conversation.watch", "runtime.watch", "submission.wait", "runtime.shutdown":
 			go c.handle(ctx, req)
 		default:
 			c.handle(ctx, req)
@@ -316,6 +348,8 @@ func errorCode(err error) string {
 		return "storage"
 	case errors.Is(err, ErrTaskBlocked), errors.Is(err, ErrDocumentBlocked), errors.Is(err, ErrAwaitingApproval):
 		return "blocked"
+	case errors.Is(err, ErrStopping):
+		return "stopping"
 	case errors.Is(err, ErrUnsupported):
 		return "unsupported"
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -334,6 +368,16 @@ func (c *hostConn) handle(ctx context.Context, req hostRequest) {
 		return
 	}
 	c.write(hostResponse{ID: req.ID, Type: "response", Method: req.Method, Success: true, Data: data})
+	if s, ok := data.(shutdownResult); ok && s.Stopping {
+		c.server.Shutdown()
+	}
+}
+
+// shutdownResult answers runtime.shutdown. The host stops only after the
+// client was told so.
+type shutdownResult struct {
+	Stopping bool              `json:"stopping"`
+	Blockers []ShutdownBlocker `json:"blockers"`
 }
 
 func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
@@ -354,7 +398,41 @@ func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"status": status, "blocked_runs": c.server.Host.Blocked(), "metrics": metrics, "version": c.server.Version, "capabilities": map[string]bool{"attachments": true, "models": true, "providers": c.server.AvailableModels != nil}}, nil
+		out := map[string]any{"status": status, "blocked_runs": c.server.Host.Blocked(), "metrics": metrics, "version": c.server.Version, "protocol_version": ProtocolVersion, "capabilities": c.server.capabilities()}
+		if c.server.ApprovalPolicy != nil {
+			out["approval_policy"] = c.server.ApprovalPolicy
+		}
+		return out, nil
+	case "runtime.watch":
+		var p struct {
+			// After resumes from a revision. Zero starts with a full overview.
+			After uint64 `json:"after"`
+		}
+		if err := params(&p); err != nil {
+			return nil, err
+		}
+		return c.watch(ctx, req.Method, req.ID, "", p.After, "overview", false)
+	case "runtime.shutdown":
+		var p struct {
+			// Wait closes admission and answers once all work settled.
+			Wait bool `json:"wait"`
+			// Force stops now. Unfinished work stays recoverable.
+			Force bool `json:"force"`
+		}
+		if err := params(&p); err != nil {
+			return nil, err
+		}
+		if c.server.Shutdown == nil {
+			return nil, fmt.Errorf("%w: host has no shutdown hook", ErrUnsupported)
+		}
+		stop, blockers, err := c.server.Host.prepareShutdown(ctx, p.Wait, p.Force)
+		if err != nil {
+			return nil, err
+		}
+		if blockers == nil {
+			blockers = []ShutdownBlocker{}
+		}
+		return shutdownResult{Stopping: stop, Blockers: blockers}, nil
 	case "model.list":
 		var p struct {
 			// Provider defaults to the host's default provider.
@@ -457,7 +535,7 @@ func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
 		default:
 			return nil, fmt.Errorf("unknown watch mode %q", p.Mode)
 		}
-		return c.watch(ctx, req.ID, p.ID, p.After, p.Mode, p.LivePartials)
+		return c.watch(ctx, req.Method, req.ID, p.ID, p.After, p.Mode, p.LivePartials)
 	case "watch.cancel":
 		var p struct {
 			WatchID string `json:"watch_id"`
@@ -488,6 +566,11 @@ func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
 		}
 		if err := params(&p); err != nil {
 			return nil, err
+		}
+		c.server.Host.admission.RLock()
+		defer c.server.Host.admission.RUnlock()
+		if c.server.Host.draining.Load() > 0 {
+			return nil, ErrStopping
 		}
 		maxQueue := c.server.MaxQueue
 		if maxQueue <= 0 {
@@ -919,14 +1002,14 @@ func (c *hostConn) dispatch(ctx context.Context, req hostRequest) (any, error) {
 // response to the watch request carries the watch id; events follow with
 // type commit and the same watch id. A client behind by more than the
 // retained history receives a cursor_expired error and must resnapshot.
-func (c *hostConn) watch(ctx context.Context, watchID, conversationID string, after uint64, mode string, livePartials bool) (any, error) {
+func (c *hostConn) watch(ctx context.Context, method, watchID, conversationID string, after uint64, mode string, livePartials bool) (any, error) {
 	if watchID == "" {
 		return nil, fmt.Errorf("watch requires a request id")
 	}
 	rt := c.server.Host.Runtime()
 	// Reject invalid cursors before acknowledging the stream so clients
 	// can resnapshot. Event mode starts from its own fresh snapshot.
-	if mode != "events" {
+	if mode != "events" && !(mode == "overview" && after == 0) {
 		if _, err := rt.Scan(ctx, after, 1); err != nil {
 			return nil, err
 		}
@@ -955,8 +1038,37 @@ func (c *hostConn) watch(ctx context.Context, watchID, conversationID string, af
 	switch mode {
 	case "view":
 		c.write(hostResponse{ID: watchID, Type: "response", Method: "conversation.watch", Success: true, Data: map[string]any{"watch_id": watchID, "after": after, "mode": mode}})
-		err = rt.WatchView(watchCtx, conversationID, after, func(ch ViewChange) error {
+		visit := func(ch ViewChange) error {
 			c.write(map[string]any{"type": "view", "watch_id": watchID, "change": ch})
+			return nil
+		}
+		if livePartials {
+			err = rt.watchViewLive(watchCtx, conversationID, after, visit, func(p Partial) error {
+				c.write(map[string]any{"type": "partial", "watch_id": watchID, "partial": p})
+				return nil
+			})
+		} else {
+			err = rt.WatchView(watchCtx, conversationID, after, visit)
+		}
+	case "overview":
+		data := map[string]any{"watch_id": watchID, "after": after}
+		if after == 0 {
+			full, oerr := c.server.Host.Overview(watchCtx)
+			if oerr != nil {
+				c.mu.Lock()
+				if c.watches != nil {
+					delete(c.watches, watchID)
+				}
+				c.mu.Unlock()
+				cancel()
+				return nil, oerr
+			}
+			after = full.Revision
+			data["after"], data["overview"] = after, full
+		}
+		c.write(hostResponse{ID: watchID, Type: "response", Method: method, Success: true, Data: data})
+		err = c.server.Host.WatchOverview(watchCtx, after, func(o Overview) error {
+			c.write(map[string]any{"type": "overview", "watch_id": watchID, "overview": o})
 			return nil
 		})
 	case "events":
@@ -1001,7 +1113,7 @@ func (c *hostConn) watch(ctx context.Context, watchID, conversationID string, af
 	}
 	c.mu.Unlock()
 	if err != nil && !errors.Is(err, context.Canceled) {
-		c.write(hostResponse{ID: watchID, Type: "response", Method: "conversation.watch", Success: false, Error: err.Error(), Code: errorCode(err)})
+		c.write(hostResponse{ID: watchID, Type: "response", Method: method, Success: false, Error: err.Error(), Code: errorCode(err)})
 	} else {
 		c.write(map[string]any{"type": "watch_end", "watch_id": watchID})
 	}

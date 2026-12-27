@@ -7,6 +7,22 @@ import (
 	"testing"
 )
 
+func TestDenyPathsRejectsUnresolvedLink(t *testing.T) {
+	root := t.TempDir()
+	s := NewSandbox(root)
+	missing := filepath.Join(root, "missing")
+	if err := s.DenyPaths([]string{missing}); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(missing, link); err != nil {
+		t.Skip(err)
+	}
+	if err := s.DenyPaths([]string{link}); err == nil {
+		t.Fatal("accepted unresolved credential link")
+	}
+}
+
 func TestSandboxLockedBlocksOutside(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()

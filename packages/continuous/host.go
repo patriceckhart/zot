@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/patriceckhart/zot/packages/continuous/storage"
@@ -32,6 +33,11 @@ type Host struct {
 	// heldConversations are conversations whose interrupted chain the
 	// recovery policy holds until Unblock.
 	heldConversations map[string]bool
+	// Hold admission for reading through submission commit and exclusively
+	// when closing admission so shutdown sees every accepted submission.
+	admission sync.RWMutex
+	// draining counts controlled shutdowns that closed admission.
+	draining atomic.Int32
 }
 
 // HostMetrics are operational counters: IDs and transitions, never content.

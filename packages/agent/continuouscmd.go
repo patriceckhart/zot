@@ -22,7 +22,7 @@ Usage:
   zot continuous run "<prompt>" --store <directory> [--backend journal|sqlite] [--request-id <id>] [--workspace <id>] [--json] [zot flags]
   zot continuous run --resume --store <directory> [zot flags]
   zot continuous run "<prompt>" --backend postgres --store-name <name> [--postgres-dsn-file <file>] [--postgres-operation-timeout <d>] [zot flags]
-  zot continuous serve --store <directory> [--backend journal|sqlite] [--socket <path>] [--token-file <file>] [--recover safe|all|none] [zot flags]
+  zot continuous serve --store <directory> [--backend journal|sqlite] [--socket <path>] [--token-file <file>|--token-fd <n>] [--recover safe|all|none] [--approval-policy <file>] [--safe-env] [--env-allow <name>]... [zot flags]
   zot continuous serve --store <directory> --listen <host:port> --token-file <file> [--tls-cert <pem> --tls-key <pem> [--tls-client-ca <pem>]]
   zot continuous serve --backend postgres --store-name <name> --state-dir <directory> [--postgres-dsn-file <file>] [serve flags]
   zot continuous serve --store <directory> --web <host:port> [--web-origin <url>]... [--token-file <file>] [--tls-cert <pem> --tls-key <pem>]
@@ -70,6 +70,12 @@ Options:
                                serve needs --state-dir for its socket, token and lock. Prompts, serve
                                and import create the store. Other commands require it to exist.
                                backup, restore, verify, format and migrate are journal-only.
+  --approval-policy <file>      Serve only. JSON {"default":"ask","tools":{"read":"allow"},"ttl_seconds":86400}.
+                               Tools without a rule use the default, which is ask when omitted.
+  --token-fd <n>                Serve only, not on Windows. Read tokens from an inherited descriptor.
+  --safe-env                    Serve only. Shell tools, extensions and MCP servers get a small base
+                               environment without provider keys, and file tools refuse zot credential
+                               files. --env-allow <name> adds a variable, a trailing * matches a prefix.
   --postgres-operation-timeout  Bound on admitted database work, 1s-15m, default 15s. Exceeding it,
                                losing the connection, or an unknown commit outcome stops the store.
                                Reopen explicitly. Nothing is retried or reconnected.

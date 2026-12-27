@@ -30,6 +30,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/patriceckhart/zot/internal/childenv"
 	"github.com/patriceckhart/zot/packages/agent/extproto"
 	"github.com/patriceckhart/zot/packages/agent/skills"
 	"github.com/patriceckhart/zot/packages/core"
@@ -747,6 +748,7 @@ func (m *Manager) spawn(ctx context.Context, ext *Extension) error {
 	}
 	cmd := exec.CommandContext(ctx, execPath, ext.Manifest.Args...)
 	cmd.Dir = ext.Dir
+	cmd.Env = childenv.Environ()
 	cmd.Stderr = logFile
 	isolateExtensionProcess(cmd)
 

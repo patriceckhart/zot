@@ -152,12 +152,30 @@ func quoteJSON(s string) string {
 // cursor outside retained history yields storage.ErrCursor; the client reads
 // ConversationSnapshot and watches from its revision.
 func (r *Runtime) WatchView(ctx context.Context, conversationID string, after uint64, visit func(ViewChange) error) error {
-	snap, err := r.store.Snapshot(ctx)
+	project, err := r.viewProjector(ctx, conversationID, visit)
 	if err != nil {
 		return err
 	}
-	if _, err := conversation(snap, conversationID); err != nil {
+	return r.Watch(ctx, conversationID, after, project)
+}
+
+// watchViewLive is WatchView plus disposable RAM previews, see watchLive.
+func (r *Runtime) watchViewLive(ctx context.Context, conversationID string, after uint64, visit func(ViewChange) error, preview func(Partial) error) error {
+	project, err := r.viewProjector(ctx, conversationID, visit)
+	if err != nil {
 		return err
+	}
+	return r.watchLive(ctx, conversationID, after, project, preview)
+}
+
+// viewProjector turns commits into view changes for visit.
+func (r *Runtime) viewProjector(ctx context.Context, conversationID string, visit func(ViewChange) error) (func(storage.Commit) error, error) {
+	snap, err := r.store.Snapshot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := conversation(snap, conversationID); err != nil {
+		return nil, err
 	}
 	// Progress records name their task, not their conversation; tasks of
 	// this conversation are learned from the snapshot and from commits.
@@ -169,9 +187,9 @@ func (r *Runtime) WatchView(ctx context.Context, conversationID string, after ui
 		}
 		return nil
 	}); err != nil {
-		return err
+		return nil, err
 	}
-	return r.Watch(ctx, conversationID, after, func(cm storage.Commit) error {
+	return func(cm storage.Commit) error {
 		ops := viewOps(cm, conversationID)
 		kept := ops[:0]
 		for _, op := range ops {
@@ -189,7 +207,7 @@ func (r *Runtime) WatchView(ctx context.Context, conversationID string, after ui
 			return nil
 		}
 		return visit(ViewChange{Revision: cm.Revision, Actor: cm.Actor, Ops: kept})
-	})
+	}, nil
 }
 
 // AgentEvent is a committed agent event derived from transcript and task

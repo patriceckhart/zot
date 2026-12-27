@@ -45,6 +45,9 @@ type Args struct {
 	inheritedAccountID          string
 	inheritedCredentialResolved bool // also reuse explicitly empty/keyless credentials
 	skipModelDiscovery          bool // continuous hosts own selected-provider discovery
+	// deniedPaths are files and directories the file tools always refuse,
+	// set by hosts that keep credentials away from the agent.
+	deniedPaths []string
 
 	BaseURL      string // override provider base URL (for tests/self-hosted)
 	SystemPrompt string

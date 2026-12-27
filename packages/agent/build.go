@@ -807,6 +807,9 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	}
 
 	sandbox := tools.NewSandbox(args.CWD)
+	if err := sandbox.DenyPaths(args.deniedPaths); err != nil {
+		return Resolved{}, err
+	}
 	if cfg.JailByDefault != nil && *cfg.JailByDefault {
 		sandbox.Lock()
 	}

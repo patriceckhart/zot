@@ -21,6 +21,7 @@ type Sandbox struct {
 	locked      atomic.Bool
 	readMu      sync.RWMutex
 	readRoots   []string
+	denied      []string
 }
 
 // NewSandbox returns a Sandbox rooted at cwd. It starts unlocked.
@@ -68,8 +69,50 @@ func (s *Sandbox) SetReadOnlyRoots(roots []string) {
 	s.readMu.Unlock()
 }
 
+// DenyPaths refuses the file tools access to these files and everything
+// below these directories, whether or not the sandbox is locked. It is meant
+// for credentials of the host itself. Like the jail it is a guardrail: shell
+// commands can still reach the files. Call it before the sandbox is shared.
+func (s *Sandbox) DenyPaths(paths []string) error {
+	for _, path := range paths {
+		resolved, err := canonicalOrParent(path)
+		if err != nil {
+			return fmt.Errorf("protect host path %q: %w", path, err)
+		}
+		s.denied = append(s.denied, resolved)
+	}
+	return nil
+}
+
+func (s *Sandbox) checkDenied(path string) error {
+	if s == nil || len(s.denied) == 0 {
+		return nil
+	}
+	target, err := canonicalOrParent(path)
+	if err != nil {
+		return fmt.Errorf("sandbox path: %w", err)
+	}
+	info, statErr := os.Stat(target)
+	for _, denied := range s.denied {
+		if isUnder(denied, target) {
+			return fmt.Errorf("permission denied: %q holds credentials or state of the zot host", path)
+		}
+		// Also catch other spellings of the same file, such as a different
+		// letter case or a hard link.
+		if statErr == nil {
+			if other, err := os.Stat(denied); err == nil && os.SameFile(info, other) {
+				return fmt.Errorf("permission denied: %q holds credentials or state of the zot host", path)
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Sandbox) checkPath(path string, readOnly bool) (err error) {
 	defer markPolicyError(&err)
+	if err := s.checkDenied(path); err != nil {
+		return err
+	}
 	if !s.Locked() {
 		return nil
 	}
@@ -388,20 +431,18 @@ func canonicalOrParent(p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// If the full path exists, resolve it.
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved, nil
-	}
-	// Otherwise, find the longest existing prefix.
+	// Only skip missing components, never unresolved links or access errors.
 	remaining := ""
 	current := abs
 	for {
-		if resolved, err := filepath.EvalSymlinks(current); err == nil {
+		resolved, err := filepath.EvalSymlinks(current)
+		if err == nil {
 			return filepath.Join(resolved, remaining), nil
 		}
+		_, statErr := os.Lstat(current)
 		parent := filepath.Dir(current)
-		if parent == current {
-			return abs, nil
+		if parent == current || !os.IsNotExist(err) || !os.IsNotExist(statErr) {
+			return "", err
 		}
 		remaining = filepath.Join(filepath.Base(current), remaining)
 		current = parent

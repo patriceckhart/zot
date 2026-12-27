@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/patriceckhart/zot/internal/childenv"
 	"github.com/patriceckhart/zot/packages/core"
 	"github.com/patriceckhart/zot/packages/provider"
 )
@@ -102,7 +103,7 @@ func executeShell(ctx context.Context, raw json.RawMessage, progress func(string
 	cmd.Dir = cwd
 	// Mark direct tool subprocesses separately from the zot process itself.
 	// Descendants inherit this marker as usual.
-	cmd.Env = append(os.Environ(), "ZOT_CHILD_SESSION=1")
+	cmd.Env = append(childenv.Environ(), "ZOT_CHILD_SESSION=1")
 	// Bound output draining if descendants retain handles after cancellation.
 	cmd.WaitDelay = 2 * time.Second
 	setProcessGroup(cmd)

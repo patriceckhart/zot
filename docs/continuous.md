@@ -752,6 +752,13 @@ Queued submissions do not release a recovery hold or a pending approval. They
 wait until the held run is unblocked or the approval is decided. An explicit
 abort can settle a run waiting on approval without authorizing the tool.
 
+`hello` returns `role`, `version`, `protocol_version`, `min_client_version`, and
+`capabilities`, a map of feature names to booleans that `runtime.status` repeats.
+Hosts that predate it return only `role` and `version`. Clients should decide by
+capability, not by version: `attachments`, `models`, `providers`,
+`approval_policy`, `runtime_watch`, `view_partials`, `shutdown`, `reload`, and
+`documents`. An absent name means unsupported.
+
 `HostServer{Host, Engine, Tokens, Version, MaxWatches}` serves newline-delimited
 JSON frames. Requests are `{"id","method","params"}`. Responses are
 `{"type":"response","id","method","success","data"|"error","code"}`. Watches
@@ -774,16 +781,39 @@ watch samples RAM again, including when no further provider delta arrives.
 Slow consumers still lose their watch and must resnapshot. Default watches,
 view mode, event mode, snapshots, and `partial.get` remain committed-only.
 Older hosts ignore `live_partials` and newer clients fall back to checkpoints.
+Hosts with the `view_partials` capability also accept `live_partials` in `view`
+mode, with the same frames and rules.
+
+`runtime.watch` follows every conversation of a host with one subscription. With
+`after: 0` the response carries a full `overview` (`{revision, conversations}`),
+otherwise it resumes after that revision. `{"type":"overview","watch_id","overview"}`
+frames then carry the summaries of changed conversations. Each summary has the
+ID, title, provider, model, `parent`, `owner`, `activity` (`idle`, `queued`,
+`running`, `approval`, `recovery`, `finished`, `failed`, `aborted`), unfinished
+tool names, last run ID and error, queue length, pending approval IDs, usage
+totals, and the time of the newest entry. It never contains transcript text or
+tool arguments. Commits read together are combined, so intermediate states can be
+skipped. It counts against `MaxWatches`, ends with `watch.cancel`, and reports
+`cursor_expired` like other watches.
+
+`runtime.shutdown` stops a host in a controlled way. Without parameters it stops
+only an idle host and otherwise returns `stopping: false` with `blockers`
+(`{kind, conversation_id, count}`, kinds `run`, `queued`, `approval`, `task`).
+`wait: true` refuses new submissions with code `stopping` and answers once all
+work settled, disconnecting before that reopens admission. `force: true` stops
+at once, unfinished work stays in the store for recovery. The host answers before
+it exits. SDK hosts offer the method by setting `HostServer.Shutdown`.
+
 The first frame must be `hello` with a token when `Tokens` is set. Without a
 `Tokens` map, every connection is admin, which is only acceptable on a private
 local socket.
 
 | Role | Methods |
 |---|---|
-| read | `hello`, `runtime.status`, `model.list`, `conversation.list`, `conversation.snapshot`, `conversation.watch`, `watch.cancel`, `conversation.search`, `submission.get`, `submission.wait`, `usage.get`, `recovery.preview`, `approval.get`, `approval.list`, `task.get`, `task.list`, `task.view`, `document.read`, `budget.get`, `memo.get`, `prompt.records`, `prompt.section`, `partial.get` |
+| read | `hello`, `runtime.status`, `runtime.watch`, `model.list`, `conversation.list`, `conversation.snapshot`, `conversation.watch`, `watch.cancel`, `conversation.search`, `submission.get`, `submission.wait`, `usage.get`, `recovery.preview`, `approval.get`, `approval.list`, `task.get`, `task.list`, `task.view`, `document.read`, `budget.get`, `memo.get`, `prompt.records`, `prompt.section`, `partial.get` |
 | submit | read plus `conversation.create`, `conversation.submit`, `conversation.configure`, `conversation.rename`, `conversation.compact`, `conversation.reset`, `conversation.fork`, `document.write`, `memo.set` |
 | approve | submit plus `approval.decide` |
-| admin | approve plus `conversation.abort`, `recovery.unblock`, `task.abort`, `task.retry-cleanup`, `budget.set`, `runtime.reload`, `runtime.retain`, `outbox.ack`, `submission.withdraw`, `submission.reorder` |
+| admin | approve plus `conversation.abort`, `recovery.unblock`, `task.abort`, `task.retry-cleanup`, `budget.set`, `runtime.reload`, `runtime.retain`, `runtime.shutdown`, `outbox.ack`, `submission.withdraw`, `submission.reorder` |
 
 `conversation.create` with `workspace` opens or finds the workspace root.
 `HostServer.DefaultConfig` supplies provider, model, and reasoning fields
@@ -841,7 +871,7 @@ a `Documents` registry on the server, otherwise they return `unsupported`.
 Error codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`,
 `conflict`, `duplicate_key`, `busy`, `queue_full`, `budget_exceeded`,
 `blocked`, `unsupported`, `cursor_expired`, `event_lag`, `storage`,
-`cancelled`, `limit`, `error`. A watch cursor outside the store's retained
+`cancelled`, `limit`, `stopping`, `error`. A watch cursor outside the store's retained
 history returns `cursor_expired` before the watch is acknowledged. The client
 must take a new snapshot. Errors after acknowledgment terminate the watch,
 and the Go client closes its commit channel so consumers can resnapshot or
@@ -863,6 +893,44 @@ remote clients rejected; `--socket` and `--continuous` accept either the store
 path or the pipe name. `continuous.ListenLocal` and `DialLocal` are the
 platform-neutral Go surface. Clients connect with `--tls-ca` (`attach`),
 `--continuous-tls-ca` (TUI), or `continuous.DialTLS`.
+
+`--token-fd <n>` reads the same token format from a descriptor inherited from the
+parent process, so a supervisor can pass tokens without a file, an argument, or
+an environment variable. It excludes `--token-file` and is not available on
+Windows.
+
+`--approval-policy <file>` makes tool calls wait for a persisted decision:
+
+```json
+{
+  "default": "ask",
+  "tools": { "read": "allow", "edit": "workspace", "bash": "ask" },
+  "ttl_seconds": 86400
+}
+```
+
+The verdicts are `allow`, `ask`, and `workspace`. `workspace` is meant for the
+file tools: it requires an explicit, nonempty `path` inside the working
+directory after resolving symlinks. Missing paths, outside paths and `.git`
+require approval. Use this rule only for tools confined to their `path`.
+Tools without a rule use `default`, which is `ask` when omitted. The policy covers built-in,
+extension, and MCP tools and calls nested in codemode. `ttl_seconds` bounds how
+long a request stays decidable, an expired request is asked again. An unreadable
+or invalid file, including one with unknown fields, prevents startup. The policy
+is read once at startup, `runtime.status` reports it as `approval_policy`, and no
+protocol method changes it. Without the option no call asks. A conversation can
+be restricted further with `tools` and `deny_tools` in its configuration.
+Approvals are guardrails: a process running as the same user can still reach the
+host's files.
+
+`--safe-env` gives shell tools, extensions, and stdio MCP servers a small base
+environment (paths, locale, terminal, temporary directories) instead of the
+complete host environment, so provider keys are not inherited. `--env-allow
+<name>` adds one variable and implies `--safe-env`, a trailing `*` matches a
+prefix. Variables configured for an MCP server itself are still passed to it.
+The file tools also refuse zot's credential files (`auth.json`, `mcp-auth.json`,
+`bot.json`), the token file, and the store. This is not a sandbox: a shell
+command can still read any file the user can.
 
 `--web host:port` adds a WebSocket endpoint for browser clients next to the
 local socket. Each text message carries one protocol frame, a JSON object

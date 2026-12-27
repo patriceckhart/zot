@@ -15,10 +15,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/patriceckhart/zot/internal/childenv"
 	"github.com/patriceckhart/zot/packages/agent/attachments"
 	"github.com/patriceckhart/zot/packages/continuous"
 	"github.com/patriceckhart/zot/packages/continuous/storage"
@@ -29,12 +31,19 @@ type continuousServeOptions struct {
 	target continuousTarget
 	// store is the local directory holding host endpoints and tokens: the
 	// store directory for local backends, --state-dir for PostgreSQL.
-	store       string
-	socket      string
-	listen      string
-	web         string
-	webOrigins  []string
-	tokenFile   string
+	store      string
+	socket     string
+	listen     string
+	web        string
+	webOrigins []string
+	tokenFile  string
+	// tokenFD is an inherited descriptor holding tokens, 0 when unset.
+	tokenFD        int
+	approvalPolicy string
+	// safeEnv restricts the environment of child processes to a base set
+	// plus envAllow and keeps file tools away from zot credentials.
+	safeEnv     bool
+	envAllow    []string
 	tlsCert     string
 	tlsKey      string
 	tlsClientCA string
@@ -94,6 +103,34 @@ func parseContinuousServeArgs(args []string) (continuousServeOptions, error) {
 				return opts, err
 			}
 			opts.tokenFile = v
+		case "--token-fd":
+			v, err := value()
+			if err != nil {
+				return opts, err
+			}
+			fd, err := strconv.Atoi(v)
+			if err != nil || fd < 3 {
+				return opts, fmt.Errorf("--token-fd requires a descriptor number of at least 3")
+			}
+			opts.tokenFD = fd
+		case "--approval-policy":
+			v, err := value()
+			if err != nil {
+				return opts, err
+			}
+			opts.approvalPolicy = v
+		case "--safe-env":
+			opts.safeEnv = true
+		case "--env-allow":
+			v, err := value()
+			if err != nil {
+				return opts, err
+			}
+			if !envNamePattern.MatchString(v) {
+				return opts, fmt.Errorf("--env-allow requires a variable name, optionally ending in *")
+			}
+			opts.safeEnv = true
+			opts.envAllow = append(opts.envAllow, v)
 		case "--tls-cert":
 			v, err := value()
 			if err != nil {
@@ -154,6 +191,9 @@ func parseContinuousServeArgs(args []string) (continuousServeOptions, error) {
 	if opts.socket != "" && opts.listen != "" {
 		return opts, fmt.Errorf("use --socket or --listen, not both")
 	}
+	if opts.tokenFile != "" && opts.tokenFD != 0 {
+		return opts, fmt.Errorf("use --token-file or --token-fd, not both")
+	}
 	if (opts.tlsCert == "") != (opts.tlsKey == "") {
 		return opts, fmt.Errorf("--tls-cert and --tls-key must be given together")
 	}
@@ -186,8 +226,8 @@ func parseContinuousServeArgs(args []string) (continuousServeOptions, error) {
 		if !isLoopbackHost(host) && opts.tlsCert == "" {
 			return opts, fmt.Errorf("--listen on a non-loopback address requires --tls-cert and --tls-key; remote access is encrypted and authenticated or not offered")
 		}
-		if opts.tokenFile == "" {
-			return opts, fmt.Errorf("--listen requires --token-file")
+		if opts.tokenFile == "" && opts.tokenFD == 0 {
+			return opts, fmt.Errorf("--listen requires --token-file or --token-fd")
 		}
 	}
 	if opts.socket == "" && opts.listen == "" {
@@ -241,6 +281,12 @@ func loadTokens(path string) (map[string]continuous.Role, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseTokens(data, "token file "+path)
+}
+
+// parseTokens reads the token format. source names the input in errors,
+// which never contain a token.
+func parseTokens(data []byte, source string) (map[string]continuous.Role, error) {
 	tokens := map[string]continuous.Role{}
 	for n, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
@@ -261,7 +307,7 @@ func loadTokens(path string) (map[string]continuous.Role, error) {
 		tokens[fields[0]] = role
 	}
 	if len(tokens) == 0 {
-		return nil, fmt.Errorf("token file %s defines no tokens", path)
+		return nil, fmt.Errorf("%s defines no tokens", source)
 	}
 	return tokens, nil
 }
@@ -278,6 +324,30 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 	hostArgs, err := ParseArgs(append([]string{"--print"}, opts.hostArgs...))
 	if err != nil {
 		return err
+	}
+	// Read tokens and policy before anything can start a child process.
+	var tokens map[string]continuous.Role
+	if opts.tokenFD != 0 {
+		if tokens, err = loadTokensFD(opts.tokenFD); err != nil {
+			return err
+		}
+	} else if opts.tokenFile != "" {
+		if tokens, err = loadTokens(opts.tokenFile); err != nil {
+			return err
+		}
+	}
+	var policy *continuous.ApprovalPolicy
+	if opts.approvalPolicy != "" {
+		if policy, err = loadApprovalPolicy(opts.approvalPolicy); err != nil {
+			return err
+		}
+	}
+	if opts.safeEnv {
+		defer childenv.Restrict(opts.envAllow)()
+		hostArgs.deniedPaths = hostCredentialPaths(opts.store)
+		if opts.tokenFile != "" {
+			hostArgs.deniedPaths = append(hostArgs.deniedPaths, opts.tokenFile)
+		}
 	}
 	// Continuous commands bypass the ordinary CLI catalog initialization.
 	// Load overrides before resolving the host, then finish account-scoped
@@ -296,12 +366,6 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		return err
 	}
 	r.continuousCatalog = newContinuousCatalog(r, os.Stderr)
-	var tokens map[string]continuous.Role
-	if opts.tokenFile != "" {
-		if tokens, err = loadTokens(opts.tokenFile); err != nil {
-			return err
-		}
-	}
 	// A remote-backed host keeps its endpoints in a locked local state
 	// directory, bound to the store identity before anything is published.
 	var state *hostState
@@ -342,7 +406,11 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		return host.Service()
 	}
 	engine := newContinuousEngine(r, extMgr, rt, service)
-	host, err = continuous.NewHost(rt, engine, continuous.HostOptions{Execution: continuous.ExecutionOptions{MaxTurns: opts.maxTurns, Compaction: continuousCompaction(r), CompactionFor: continuousCompactionFor(r)}, Policy: opts.policy})
+	var approver continuous.Approver
+	if policy != nil {
+		approver = policy.Approver(r.CWD)
+	}
+	host, err = continuous.NewHost(rt, engine, continuous.HostOptions{Execution: continuous.ExecutionOptions{MaxTurns: opts.maxTurns, Approver: approver, Compaction: continuousCompaction(r), CompactionFor: continuousCompactionFor(r)}, Policy: opts.policy})
 	if err != nil {
 		return err
 	}
@@ -405,7 +473,10 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		ln.Close()
 		return fmt.Errorf("build search index: %w", err)
 	}
+	serveCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	server := &continuous.HostServer{Host: host, Engine: engine, Tokens: tokens, Version: "continuous", Reload: reload, SearchIndex: index,
+		ApprovalPolicy: policy, Shutdown: cancel,
 		DefaultConfig: continuous.AgentConfig{Provider: r.Provider, Model: r.Model, Reasoning: r.Reasoning},
 		AvailableModels: func(ctx context.Context) ([]continuous.HostModel, error) {
 			return continuousAvailableModels(ctx, r)
@@ -423,10 +494,8 @@ func runContinuousServe(ctx context.Context, args []string, out io.Writer) (retE
 		fmt.Fprintf(os.Stderr, "  run %s conversation %s: %s (%s)\n", action.RunID, action.ConversationID, action.Action, action.Detail)
 	}
 	if tokens == nil {
-		fmt.Fprintln(os.Stderr, "  no token file: every local connection is admin")
+		fmt.Fprintln(os.Stderr, "  no tokens: every local connection is admin")
 	}
-	serveCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	errCh := make(chan error, 3)
 	waits := 2
 	if opts.web != "" {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/client/transport"
+	"github.com/patriceckhart/zot/internal/childenv"
 )
 
 // stdioOutput observes the protocol stream, not stderr. A server may close
@@ -80,7 +81,7 @@ func (t *stdioTransport) Close() error {
 func startStdio(s *server, logger *slog.Logger) (*client.Client, error) {
 	cfg := s.cfg
 	cmd := exec.Command(cfg.Command, cfg.Args...)
-	cmd.Env = os.Environ()
+	cmd.Env = childenv.Environ()
 	for key, value := range cfg.Env {
 		cmd.Env = append(cmd.Env, key+"="+value)
 	}
