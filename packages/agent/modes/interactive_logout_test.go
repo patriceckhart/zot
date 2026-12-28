@@ -41,6 +41,37 @@ func TestLogoutAtlaraClearsAccountModels(t *testing.T) {
 	}
 }
 
+func TestLogoutHopscotchClearsAccountModels(t *testing.T) {
+	for _, target := range []string{"hopscotch", "all"} {
+		t.Run(target, func(t *testing.T) {
+			store := auth.NewStore(filepath.Join(t.TempDir(), "auth.json"))
+			if err := store.SetAPIKey("hopscotch", "test-key"); err != nil {
+				t.Fatal(err)
+			}
+			const id = "vendor/account-model"
+			generation := provider.HopscotchModelGeneration()
+			models := []provider.Model{{Provider: "hopscotch", ID: id}}
+			provider.PublishHopscotchModels(generation, models)
+			t.Cleanup(provider.ClearHopscotchModels)
+			i := NewInteractive(InteractiveConfig{AuthManager: auth.NewManager(store)})
+			i.doLogout(target)
+			if i.statusErr != "" {
+				t.Fatal(i.statusErr)
+			}
+			if _, err := provider.FindModel("hopscotch", id); err == nil {
+				t.Fatal("account model survived logout")
+			}
+			provider.PublishHopscotchModels(generation, models)
+			if _, err := provider.FindModel("hopscotch", id); err == nil {
+				t.Fatal("in-flight discovery restored the old account model")
+			}
+			if _, err := provider.FindModel("hopscotch", "z-ai/glm-5.3"); err != nil {
+				t.Fatalf("offline seed missing: %v", err)
+			}
+		})
+	}
+}
+
 func TestLogoutStoredCustomProvider(t *testing.T) {
 	for _, target := range []string{"removed-custom", "all", ""} {
 		t.Run("target="+target, func(t *testing.T) {

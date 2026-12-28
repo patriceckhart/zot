@@ -214,6 +214,7 @@ type InteractiveConfig struct {
 	// so /model opens immediately when nothing opted in.
 	RefreshCustomProviderModels func(context.Context) error
 	RefreshAtlaraModels         func()
+	RefreshHopscotchModels      func()
 	CustomDiscoveryConfigured   func() bool
 
 	// BuildAgent is called after a successful login to (re)construct the
@@ -5425,6 +5426,9 @@ func (i *Interactive) doLogout(target string) {
 		if p == "atlara" {
 			provider.ClearAtlaraModels()
 		}
+		if p == "hopscotch" {
+			provider.ClearHopscotchModels()
+		}
 		if p == i.cfg.Provider {
 			clearedCurrent = true
 		}
@@ -6078,6 +6082,12 @@ func (i *Interactive) handleAuthEvent(ev auth.Event) {
 			provider.ClearAtlaraModels()
 			if i.cfg.RefreshAtlaraModels != nil {
 				go i.cfg.RefreshAtlaraModels()
+			}
+		}
+		if ev.Provider == "hopscotch" {
+			provider.ClearHopscotchModels()
+			if i.cfg.RefreshHopscotchModels != nil {
+				go i.cfg.RefreshHopscotchModels()
 			}
 		}
 		// Refresh credentials without implicitly routing an active session
