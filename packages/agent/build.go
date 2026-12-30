@@ -179,15 +179,27 @@ func toolSummariesFromRegistry(reg core.Registry, cached map[string]string) []To
 // default — the caller is expected to special-case ollama and
 // error or use whatever the user passed.
 func defaultModelForProvider(prov string) string {
+	return defaultModelForEndpoint(prov, "")
+}
+
+func defaultModelForEndpoint(prov, baseURL string) string {
 	switch prov {
 	case "anthropic":
 		return provider.DefaultModel.ID
-	case "openai":
-		return "gpt-5"
+	case "openai", "openai-responses":
+		// Preserve gateway routing and protocol, including endpoint errors
+		// that Resolve must report instead of falling back to OpenAI.
+		const previous = "gpt-5"
+		if baseURL != "" || provider.CustomProviders()[prov].BaseURL != "" || provider.ConfiguredBaseURLError(prov, previous) != nil {
+			return previous
+		}
+		m, err := provider.FindModel(prov, previous)
+		if err == nil && m.Source == "user" && m.BaseURL != "" {
+			return previous
+		}
+		return "gpt-6.2-sol"
 	case "openai-codex":
 		return "gpt-5.5"
-	case "openai-responses":
-		return "gpt-5"
 	case "kimi":
 		return "kimi-for-coding"
 	case "deepseek":
@@ -504,7 +516,7 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		if provName == "ollama" || provName == provider.LlamaCPPProviderID || provName == provider.LMStudioProviderID {
 			return Resolved{}, fmt.Errorf("%s requires --model or a model selected from its manager", provName)
 		}
-		model = defaultModelForProvider(provName)
+		model = defaultModelForEndpoint(provName, args.BaseURL)
 	}
 	// If the resolved model belongs to a different provider (e.g. config
 	// says gpt-5 but we auto-fell back to anthropic), pick that provider's
@@ -514,7 +526,7 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 	// models from any provider in the catalog.
 	if autoFellBack && provName != "ollama" {
 		if m, err := provider.FindModel("", model); err == nil && m.Provider != provName {
-			model = defaultModelForProvider(provName)
+			model = defaultModelForEndpoint(provName, args.BaseURL)
 		}
 	}
 	if err := provider.ConfiguredBaseURLError(provName, model); err != nil {
@@ -658,7 +670,7 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 			err = nil
 			// Don't repair config — the routed model id may be valid upstream.
 		} else {
-			fallback := defaultModelForProvider(provName)
+			fallback := defaultModelForEndpoint(provName, args.BaseURL)
 			fm, ferr := provider.FindModel(provName, fallback)
 			if ferr != nil {
 				// Even the provider default is gone (catastrophic
