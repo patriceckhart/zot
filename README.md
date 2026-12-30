@@ -1437,7 +1437,7 @@ Tool images (for example `read` on a PNG) also render inline. Automatic renderin
 
 Herdr's Kitty graphics support is currently experimental, so zot does not enable inline images there automatically. After enabling `experimental.kitty_graphics` in Herdr, set `ZOT_INLINE_IMAGES=kitty` to opt in.
 
-Frames containing images are full-repainted (no differential diff) to prevent stale image pixels from lingering through scroll. That costs one terminal flash per image-containing frame; set `ZOT_INLINE_IMAGES=off` if that bothers you.
+While replies stream, zot leaves unchanged chat images in place so they can scroll with the text. Image retention in scrollback depends on the terminal. Editor previews and image removal can still trigger a full repaint.
 
 ## Tool rendering
 

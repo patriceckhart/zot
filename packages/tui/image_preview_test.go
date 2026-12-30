@@ -88,6 +88,41 @@ func TestUserImageDoesNotPaintFullWidthBubble(t *testing.T) {
 	}
 }
 
+func TestDrawLogImageGrowthFeedsScrollback(t *testing.T) {
+	var out bytes.Buffer
+	r := NewRenderer(&out)
+	r.Resize(80, 6)
+	chat := []string{"history", "first", "second", "third", "fourth"}
+	bottom := []string{"editor"}
+	r.DrawLog(chat, bottom, 0, 0)
+	out.Reset()
+	bottom = []string{"\x1b_Gf=100\x3bAAAA\x1b\\", "caption", "editor"}
+	r.DrawLog(chat, bottom, 0, 0)
+	got := out.String()
+	if strings.Contains(got, "history") || strings.Contains(got, SeqClearScrollback) || !strings.Contains(got, "first") || !strings.Contains(got, "second") || strings.Count(got, "\r\n") != 7 {
+		t.Fatalf("expected exactly two rows to enter scrollback: %q", got)
+	}
+}
+
+func TestDrawLogStreamingPastImage(t *testing.T) {
+	var out bytes.Buffer
+	r := NewRenderer(&out)
+	r.Resize(80, 6)
+	const image = "\x1b_Gf=100\x3bAAAA\x1b\\"
+	chat := []string{image, "", "caption"}
+	bottom := []string{"editor"}
+	r.DrawLog(chat, bottom, 0, 0)
+	for _, row := range []string{"streaming", "more", "\x1b_Gf=100\x3bBBBB\x1b\\"} {
+		out.Reset()
+		chat = append(chat, row)
+		r.DrawLog(chat, bottom, 0, 0)
+		got := out.String()
+		if !strings.Contains(got, row) || strings.Contains(got, SeqDeleteKittyImages) || strings.Contains(got, image) || strings.Contains(got, SeqClearScreenNoHome) {
+			t.Fatalf("stream disturbed earlier image: %q", got)
+		}
+	}
+}
+
 func TestDrawLogImagePreviewRepaintAndRemoval(t *testing.T) {
 	var out bytes.Buffer
 	r := NewRenderer(&out)

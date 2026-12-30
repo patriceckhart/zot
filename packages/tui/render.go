@@ -637,8 +637,7 @@ func (r *Renderer) DrawLog(chat, bottom []string, cursorBottomRow, cursorCol int
 		// happens when returning from a moderately long dialog to a short one.
 		bottomShrunkAboveViewport = newViewportTop < r.logViewportTop
 	}
-	// Graphics cannot be updated by a text-row diff. Repaint when either
-	// visible frame has images, including removal of an editor thumbnail.
+	// Editor thumbnails can move independently of the transcript.
 	hasVisibleImage := func(frame []string) bool {
 		for _, line := range frame[max(0, len(frame)-r.rows):] {
 			if containsImageEscape(line) {
@@ -647,14 +646,24 @@ func (r *Renderer) DrawLog(chat, bottom []string, cursorBottomRow, cursorCol int
 		}
 		return false
 	}
-	imageRepaint := hasVisibleImage(lines) || hasVisibleImage(r.logLines)
+	imageRepaint := hasVisibleImage(bottomFrame) || hasVisibleImage(r.logBottom)
+	// Let terminal scrolling carry existing chat images into history.
+	// Only clear placements if a visible image is replaced or removed.
+	for offset, line := range r.logChat[min(r.logViewportTop, len(r.logChat)):] {
+		idx := r.logViewportTop + offset
+		if (idx >= len(chatFrame) || chatFrame[idx] != line) && containsImageEscape(line) {
+			imageRepaint = true
+			break
+		}
+	}
 	full := !wasInitialized || len(r.logLines) == 0 || bottomShrunkAboveViewport || imageRepaint
 	if full {
 		firstRow := 0
 		if wasInitialized && imageRepaint {
-			// Do not replay the entire transcript into native scrollback on
-			// every editor keystroke while a thumbnail is visible.
-			firstRow = max(0, len(lines)-r.rows)
+			// Start at the previous viewport top so newly displaced rows
+			// scroll into terminal history without replaying older rows.
+			// On shrink, start at the new top to fill the screen.
+			firstRow = min(r.logViewportTop, max(0, len(lines)-r.rows))
 		}
 		writeFull(true, !wasInitialized, firstRow)
 		r.logInit = true
