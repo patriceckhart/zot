@@ -567,6 +567,10 @@ func resolveCredentialFull(ctx context.Context, provider, explicit string, comma
 		if v := os.Getenv("ATLASCLOUD_API_KEY"); v != "" {
 			return v, "apikey", "", nil
 		}
+	case "aiapi-network":
+		if v := os.Getenv("AIAPI_NETWORK_API_KEY"); v != "" {
+			return v, "apikey", "", nil
+		}
 	case "atlara":
 		if v := os.Getenv("ATLARA_API_KEY"); v != "" {
 			return v, "apikey", "", nil

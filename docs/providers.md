@@ -381,6 +381,7 @@ show instructions and should be configured with environment variables.
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Atlara | `ATLARA_API_KEY` | `atlara` |
+| AI API (aiapi.network) | `AIAPI_NETWORK_API_KEY` | `aiapi-network` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -725,6 +726,29 @@ https://cloud.atlara.ai/docs.
 ```bash
 export ATLARA_API_KEY=...
 zot --provider atlara --model GLM-5.3
+```
+
+## AI API (aiapi.network)
+
+Use `AIAPI_NETWORK_API_KEY` or `/login` with provider `aiapi-network`. AI API is
+an OpenAI-compatible gateway at `https://api.aiapi.network/v1` with models from
+several labs. Model IDs are bare (`glm-5.3-flash`, `gpt-6.1-terra`); the offline
+default is `deepseek-v4.1-flash`.
+
+AI API's model list requires a key. When a key is configured, catalog discovery
+adds its text models with tool support to `/model`, including context and output
+limits, vision, reasoning, and token prices. The catalog is refreshed
+independently of the shared cache and kept in memory only. The key probe uses
+the same list, so a mistyped key is reported by `/login`.
+
+Explicit and saved model IDs are preserved before discovery finishes and are
+validated by the API. Without catalog metadata, requests use a conservative
+4,096-token output limit. Keys come from https://aiapi.network/keys; docs are at
+https://docs.aiapi.network.
+
+```bash
+export AIAPI_NETWORK_API_KEY=...
+zot --provider aiapi-network --model glm-5.3-flash
 ```
 
 ## Local LM Studio server

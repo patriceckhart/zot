@@ -183,6 +183,12 @@ func NewAtlara(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
 }
 
+// NewAIAPINetwork: AI API (aiapi.network), an OpenAI Chat Completions-compatible
+// gateway for models from several labs.
+func NewAIAPINetwork(apiKey, baseURL string) Client {
+	return NewOpenAICompat("aiapi-network", apiKey, baseURL, aiapiNetworkDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"
