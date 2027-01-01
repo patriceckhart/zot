@@ -64,6 +64,8 @@ func DiscoverSelectedModels(ctx context.Context, providerID, credential, authMet
 		models, err = DiscoverAtlasCloud(ctx, credential, baseURL)
 	case "atlara":
 		models, err = DiscoverAtlara(ctx, credential, baseURL)
+	case "quicksilverpro":
+		models, err = DiscoverQuickSilverPro(ctx, credential, baseURL)
 	case "amazon-bedrock", "bedrock", "ollama", "local", LlamaCPPProviderID, LMStudioProviderID:
 		return nil, false, nil
 	default:

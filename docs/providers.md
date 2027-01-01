@@ -381,6 +381,7 @@ show instructions and should be configured with environment variables.
 | Impact Relay | `IMPACT_RELAY_API_KEY` | `impact-relay` |
 | Atlas Cloud | `ATLASCLOUD_API_KEY` | `atlascloud` |
 | Atlara | `ATLARA_API_KEY` | `atlara` |
+| QuickSilver Pro | `QUICKSILVERPRO_API_KEY` | `quicksilverpro` |
 | Mistral | `MISTRAL_API_KEY` | `mistral` |
 | ZAI | `ZAI_API_KEY` | `zai` |
 | Xiaomi MiMo | `XIAOMI_API_KEY` | `xiaomi` |
@@ -725,6 +726,32 @@ https://cloud.atlara.ai/docs.
 ```bash
 export ATLARA_API_KEY=...
 zot --provider atlara --model GLM-5.3
+```
+
+## QuickSilver Pro
+
+Use `QUICKSILVERPRO_API_KEY` or `/login` with provider `quicksilverpro`.
+QuickSilver Pro is an OpenAI-compatible gateway at
+`https://api.quicksilverpro.io/v1` with models from DeepSeek, GLM, Kimi, Qwen,
+OpenAI, Google and others. Model IDs are bare names such as `glm-5.4`, and the
+offline default is `deepseek-v4.1-flash-1214`.
+
+QuickSilver Pro's model list requires a key. When a key is configured, catalog
+discovery adds its chat models to `/model`; image, speech and transcription
+models are excluded. Output limits, reasoning support and prices come from the
+public https://quicksilverpro.io/pricing.json when it answers. Without a
+published output limit, output is capped at 8,192 tokens. The catalog is
+refreshed independently of the shared cache and kept in memory only. The key
+probe uses the same list, so a mistyped key is reported by `/login`.
+
+Explicit and saved model IDs are preserved before discovery finishes and are
+validated by the API. Without catalog metadata, requests use a conservative
+4,096-token output limit. Keys come from https://quicksilverpro.io/dashboard/;
+docs are at https://quicksilverpro.io/docs/.
+
+```bash
+export QUICKSILVERPRO_API_KEY=...
+zot --provider quicksilverpro --model deepseek-v4.1-flash-1214
 ```
 
 ## Local LM Studio server

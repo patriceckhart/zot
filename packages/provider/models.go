@@ -393,6 +393,18 @@ var Catalog = []Model{
 		BaseURL: atlaraDefaultBaseURL,
 	},
 
+	// ---- QuickSilver Pro ----
+	// Seed entry only: deepseek-v4.1-flash-1214 is the default returned by
+	// defaultModelForProvider so it resolves offline. Limits and prices from
+	// https://quicksilverpro.io/pricing.json (2026-12-31).
+	{
+		Provider: "quicksilverpro", ID: "deepseek-v4.1-flash-1214", DisplayName: "DeepSeek V4.1 Flash 1214 (QuickSilver Pro)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1048576, MaxOutput: 131072, Reasoning: true,
+		PriceInput: 0.075, PriceOutput: 0.3, PriceCacheRead: 0.002,
+		BaseURL: quicksilverproDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",
