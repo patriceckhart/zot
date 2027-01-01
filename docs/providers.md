@@ -733,7 +733,7 @@ zot --provider atlara --model GLM-5.3
 Use `SCROKROAD_API_KEY` or `/login` with provider `scrokroad`. Scrokroad is an
 OpenAI-compatible gateway at `https://api.scrokroad.com/v1` for open-weight
 models, including uncensored variants, paid from prepaid USD credits. Model IDs
-are bare names such as `glm-5.3-uncensored`, and the offline default is
+are bare names such as `glm-5.4-uncensored`, and the offline default is
 `deepseek-v4.1-flash-uncensored`.
 
 Scrokroad's model list requires a key. When a key is configured, catalog
@@ -754,7 +754,7 @@ https://scrokroad.com/acceptable-use.
 
 ```bash
 export SCROKROAD_API_KEY=...
-zot --provider scrokroad --model glm-5.3-uncensored
+zot --provider scrokroad --model glm-5.4-uncensored
 ```
 
 ## Local LM Studio server
