@@ -183,6 +183,12 @@ func NewAtlara(apiKey, baseURL string) Client {
 	return NewOpenAICompat("atlara", apiKey, baseURL, atlaraDefaultBaseURL)
 }
 
+// NewQuickSilverPro: QuickSilver Pro, an OpenAI Chat Completions-compatible
+// gateway for models from many vendors, billed per token.
+func NewQuickSilverPro(apiKey, baseURL string) Client {
+	return NewOpenAICompat("quicksilverpro", apiKey, baseURL, quicksilverproDefaultBaseURL)
+}
+
 // NewOpenCode routes Zen models through Chat Completions or Responses.
 func NewOpenCode(apiKey, baseURL string) Client {
 	const defaultBaseURL = "https://opencode.ai/zen/v1"

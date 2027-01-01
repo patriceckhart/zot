@@ -111,7 +111,7 @@ func ValidateAndRepairConfig() {
 			// Gateway providers can serve routed model ids like
 			// "deepseek/deepseek-v4-flash" even when the local catalog does not
 			// know them. Preserve only routed ids; plain typos are still repaired.
-			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == "atlara" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
+			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == "atlara" || cfg.Provider == "quicksilverpro" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
 				// Keep these selections even when discovery has not populated
 				// the provider's catalog yet.
 			} else if m, err := provider.FindModel("", cfg.Model); err == nil {
@@ -254,6 +254,14 @@ func refreshModels() {
 	}
 	atlasCancel()
 
+	// QuickSilver Pro's list also requires a key and stays out of the cache.
+	quicksilverproCtx, quicksilverproCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	var quicksilverproModels []provider.Model
+	if cred, _, err := resolveCredentialForBackground(quicksilverproCtx, "quicksilverpro"); err == nil {
+		quicksilverproModels, _ = provider.DiscoverQuickSilverPro(quicksilverproCtx, cred, "")
+	}
+	quicksilverproCancel()
+
 	refreshAtlaraModels()
 
 	// xAI's list is credential-scoped. Refresh independently of the shared
@@ -384,8 +392,9 @@ func refreshModels() {
 	all = mergeOpperModels(all, opperModels)
 	all = withoutKeyScopedModels(all)
 	all = mergeXAIModels(all, xaiModels)
-	// Keep the credential-scoped Atlas Cloud list out of the shared disk cache.
-	provider.SetLiveModels(append(slices.Clone(all), atlasModels...))
+	// Keep the credential-scoped Atlas Cloud and QuickSilver Pro lists out of
+	// the shared disk cache.
+	provider.SetLiveModels(slices.Concat(all, atlasModels, quicksilverproModels))
 	// Keep explicit metadata overrides above refreshed server catalogs.
 	LoadUserModels()
 	if len(all) == 0 {
@@ -447,11 +456,13 @@ func mergeOpperModels(existing, live []provider.Model) []provider.Model {
 	return append(out, live...)
 }
 
-// withoutKeyScopedModels removes credential-scoped Atlas Cloud and Atlara
-// entries from the shared catalog on disk. The static seeds remain available
-// offline.
+// withoutKeyScopedModels removes credential-scoped Atlas Cloud, Atlara and
+// QuickSilver Pro entries from the shared catalog on disk. The static seeds
+// remain available offline.
 func withoutKeyScopedModels(models []provider.Model) []provider.Model {
-	return slices.DeleteFunc(models, func(m provider.Model) bool { return m.Provider == "atlascloud" || m.Provider == "atlara" })
+	return slices.DeleteFunc(models, func(m provider.Model) bool {
+		return m.Provider == "atlascloud" || m.Provider == "atlara" || m.Provider == "quicksilverpro"
+	})
 }
 
 // mergeXAIModels removes old credential-scoped metadata on failure or logout.
