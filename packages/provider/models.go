@@ -393,6 +393,19 @@ var Catalog = []Model{
 		BaseURL: atlaraDefaultBaseURL,
 	},
 
+	// ---- TrustedRouter ----
+	// Seed entry only: deepseek/deepseek-v4-flash is the default returned by
+	// defaultModelForProvider so it resolves offline. TrustedRouter is an
+	// OpenAI-compatible gateway; limits and prices come from its public
+	// https://api.trustedrouter.com/v1/models catalog (2026-12-24).
+	{
+		Provider: "trustedrouter", ID: "deepseek/deepseek-v4-flash", DisplayName: "DeepSeek V4 Flash (TrustedRouter)",
+		Input:         []string{"text"},
+		ContextWindow: 1048576, MaxOutput: 393216, Reasoning: true,
+		PriceInput: 0.09495, PriceOutput: 0.1899, PriceCacheRead: 0.01899,
+		BaseURL: trustedrouterDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",

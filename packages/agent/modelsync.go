@@ -111,7 +111,7 @@ func ValidateAndRepairConfig() {
 			// Gateway providers can serve routed model ids like
 			// "deepseek/deepseek-v4-flash" even when the local catalog does not
 			// know them. Preserve only routed ids; plain typos are still repaired.
-			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == "atlara" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud") && isGatewayRoutedModelID(cfg.Model)) {
+			if cfg.Provider == "xai" || cfg.Provider == "cheaperinference" || cfg.Provider == "opper" || cfg.Provider == "cloudgpu" || cfg.Provider == "impact-relay" || cfg.Provider == "atlara" || cfg.Provider == provider.LMStudioProviderID || isDiscoverableCustomProvider(cfg.Provider) || ((isGatewayProvider(cfg.Provider) || cfg.Provider == "runcrate" || cfg.Provider == "martllm" || cfg.Provider == "atlascloud" || cfg.Provider == "trustedrouter") && isGatewayRoutedModelID(cfg.Model)) {
 				// Keep these selections even when discovery has not populated
 				// the provider's catalog yet.
 			} else if m, err := provider.FindModel("", cfg.Model); err == nil {
@@ -364,6 +364,16 @@ func refreshModels() {
 	if !cacheFresh || !slices.ContainsFunc(cached.Models, func(m provider.Model) bool { return m.Provider == "impact-relay" }) {
 		if _, _, err := resolveCredentialForBackground(ctx, "impact-relay"); err == nil {
 			if live, err := provider.DiscoverImpactRelay(ctx, ""); err == nil {
+				all = append(all, live...)
+			}
+		}
+	}
+
+	// A fresh shared cache may predate TrustedRouter login. Discover its public
+	// catalog when missing, without refreshing unrelated providers or their TTL.
+	if !cacheFresh || !slices.ContainsFunc(cached.Models, func(m provider.Model) bool { return m.Provider == "trustedrouter" }) {
+		if _, _, err := resolveCredentialForBackground(ctx, "trustedrouter"); err == nil {
+			if live, err := provider.DiscoverTrustedRouter(ctx, ""); err == nil {
 				all = append(all, live...)
 			}
 		}

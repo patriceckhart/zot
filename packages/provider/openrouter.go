@@ -30,6 +30,13 @@ func setOpenRouterAttribution(req *http.Request) {
 	req.Header.Set("X-OpenRouter-Categories", openRouterCategories)
 }
 
+// setTrustedRouterAttribution names zot to TrustedRouter with the same fixed
+// URL and title, without the OpenRouter-specific headers.
+func setTrustedRouterAttribution(req *http.Request) {
+	req.Header.Set("HTTP-Referer", openRouterReferer)
+	req.Header.Set("X-Title", openRouterTitle)
+}
+
 // isOpenRouterURL reports whether u addresses OpenRouter itself, including
 // regional subdomains. Used where a request is built from a model-supplied
 // base URL rather than a known provider name.
