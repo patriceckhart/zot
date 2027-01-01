@@ -16,7 +16,7 @@ import (
 	"github.com/patriceckhart/zot/packages/continuous/storage/journal"
 )
 
-const continuousHelp = `zot continuous - experimental persistent execution and store management
+const continuousHelp = `zot continuous - persistent execution and store management
 
 Usage:
   zot continuous run "<prompt>" --store <directory> [--backend journal|sqlite] [--request-id <id>] [--workspace <id>] [--json] [zot flags]

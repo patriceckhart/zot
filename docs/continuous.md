@@ -1,4 +1,4 @@
-# zot continuous (experimental)
+# zot continuous
 
 zot continuous is the persistent, recoverable execution layer for zot. Every
 model request and tool call is committed to a local store before and after it
@@ -7,10 +7,9 @@ last committed boundary. The existing zot engine does the actual model and tool
 work. zot continuous decides what runs, records what happened, and refuses to
 repeat an effect it cannot prove did not happen.
 
-It is **experimental**. The journal format, Go APIs, and host protocol are
-provisional. Ordinary zot workflows are unchanged. Everything is pure Go with no
-CGO or native client library. The optional [PostgreSQL backend](#postgresql-backend)
-links the pure Go `github.com/jackc/pgx/v5` driver.
+The journal format, Go APIs, and host protocol are provisional. Ordinary zot
+workflows are unchanged. Everything is pure Go with no CGO or native client
+library. The optional [PostgreSQL backend](#postgresql-backend) links the pure Go `github.com/jackc/pgx/v5` driver.
 
 ## Quick start
 

@@ -543,7 +543,7 @@ func printHelp(out *os.File, version string) {
 		row{"zot sessions prune --older-than 30d", "select sessions by time since last activity"},
 		row{"zot sessions prune --dry-run", "list matching session groups without deleting them"},
 	)
-	section("continuous (experimental)",
+	section("continuous",
 		row{"zot continuous run \"<prompt>\" --store <dir>", "durable, crash-recoverable run in a persistent store"},
 		row{"zot continuous run --resume --store <dir>", "continue an interrupted run"},
 		row{"zot continuous serve --store <dir>", "host a store for attachable clients"},

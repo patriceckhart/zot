@@ -1,4 +1,4 @@
-// Package storage defines the experimental continuous storage contract.
+// Package storage defines the continuous storage contract.
 // Callers perform external work outside commits. Values are opaque JSON records.
 package storage
 
