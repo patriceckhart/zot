@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -209,6 +210,47 @@ func TestReadOffsetLimit(t *testing.T) {
 	}
 	if start, ok := res.Details.(map[string]any)["start_line"]; !ok || start != 2 {
 		t.Errorf("start_line detail want 2, got %v", start)
+	}
+}
+
+func TestReadOffsetPastByteLimit(t *testing.T) {
+	dir := t.TempDir()
+	var file strings.Builder
+	for i := 1; i <= 10000; i++ {
+		fmt.Fprintf(&file, "line %d\n", i)
+		if i == 6000 {
+			file.WriteString(strings.Repeat("x", 3*maxReadBytes) + "\n") // line 6001
+		}
+	}
+	file.WriteString("no newline") // line 10002
+	if err := os.WriteFile(filepath.Join(dir, "big.txt"), []byte(file.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		offset, limit int
+		want          string
+		start         int
+		truncated     bool
+	}{
+		{offset: 1, limit: 2, want: "line 1\nline 2\n", start: 1},
+		{offset: 6000, limit: 1, want: "line 6000\n", start: 6000},
+		{offset: 6001, limit: 1, want: strings.Repeat("x", maxReadBytes) + "\n\n... [truncated at 51200 bytes]\n", start: 6001, truncated: true},
+		{offset: 6002, limit: 2, want: "line 6001\nline 6002\n", start: 6002},
+		{offset: 10001, want: "line 10000\nno newline\n", start: 10001},
+		{offset: 10002, want: "no newline\n", start: 10002},
+		{offset: 20000, want: "", start: 10003},
+	} {
+		res, err := (&ReadTool{CWD: dir}).Execute(context.Background(), mustJSON(t, map[string]any{"path": "big.txt", "offset": tc.offset, "limit": tc.limit}), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.Content[0].(provider.TextBlock).Text; got != tc.want {
+			t.Errorf("offset %d: got %.80q, want %.80q", tc.offset, got, tc.want)
+		}
+		details := res.Details.(map[string]any)
+		if details["start_line"] != tc.start || details["bytes_truncated"] != tc.truncated {
+			t.Errorf("offset %d: start_line %v, bytes_truncated %v", tc.offset, details["start_line"], details["bytes_truncated"])
+		}
 	}
 }
 

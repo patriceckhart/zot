@@ -2,6 +2,7 @@
 package tools
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -22,6 +23,9 @@ import (
 const (
 	maxReadLines = 2000
 	maxReadBytes = 50 * 1024
+
+	// binarySniffBytes is how much of a file decides whether it is binary.
+	binarySniffBytes = 8 * 1024
 )
 
 // ReadTool reads file contents from disk.
@@ -124,9 +128,33 @@ func (t *ReadTool) Execute(ctx context.Context, raw json.RawMessage, progress fu
 	}
 	defer f.Close()
 
-	// Read up to maxReadBytes and also line-limit.
-	limited := io.LimitReader(f, int64(maxReadBytes)+1)
-	data, err := io.ReadAll(limited)
+	// The binary and image checks look at the start of the file, whatever part
+	// of it is requested.
+	r := bufio.NewReaderSize(f, binarySniffBytes)
+	head, err := r.Peek(binarySniffBytes)
+	if err != nil && err != io.EOF {
+		return core.ToolResult{}, err
+	}
+
+	// Recognize image formats zot cannot decode before the binary guard so
+	// the error names the format instead of reporting a text-file problem.
+	binary := looksBinary(head)
+	if format := unsupportedImageFormat(path, head, binary); format != "" {
+		return core.ToolResult{}, fmt.Errorf("%s is a %s image, which is not supported; convert it to PNG or JPEG first", a.Path, format)
+	}
+	if binary {
+		return core.ToolResult{}, fmt.Errorf("%s looks binary; refusing to read as text", a.Path)
+	}
+
+	// Skip to the offset before the byte limit applies, so every part of a
+	// file larger than maxReadBytes can be read.
+	start := 0
+	if a.Offset > 1 {
+		if start, err = skipLines(r, a.Offset-1); err != nil {
+			return core.ToolResult{}, err
+		}
+	}
+	data, err := io.ReadAll(io.LimitReader(r, int64(maxReadBytes)+1))
 	if err != nil {
 		return core.ToolResult{}, err
 	}
@@ -135,34 +163,17 @@ func (t *ReadTool) Execute(ctx context.Context, raw json.RawMessage, progress fu
 		data = data[:maxReadBytes]
 	}
 
-	// Recognize image formats zot cannot decode before the binary guard so
-	// the error names the format instead of reporting a text-file problem.
-	binary := looksBinary(data)
-	if format := unsupportedImageFormat(path, data, binary); format != "" {
-		return core.ToolResult{}, fmt.Errorf("%s is a %s image, which is not supported; convert it to PNG or JPEG first", a.Path, format)
-	}
-	if binary {
-		return core.ToolResult{}, fmt.Errorf("%s looks binary; refusing to read as text", a.Path)
-	}
-
 	lines := strings.Split(string(data), "\n")
 	// Trim trailing empty line from final \n.
 	if n := len(lines); n > 0 && lines[n-1] == "" {
 		lines = lines[:n-1]
 	}
 
-	start := 0
-	if a.Offset > 0 {
-		start = a.Offset - 1
-		if start > len(lines) {
-			start = len(lines)
-		}
+	selected := lines
+	if a.Limit > 0 && a.Limit < len(selected) {
+		selected = selected[:a.Limit]
+		truncBytes = false // the requested lines end before the byte limit
 	}
-	end := len(lines)
-	if a.Limit > 0 && start+a.Limit < end {
-		end = start + a.Limit
-	}
-	selected := lines[start:end]
 
 	truncLines := false
 	if len(selected) > maxReadLines {
@@ -201,9 +212,33 @@ func (t *ReadTool) Execute(ctx context.Context, raw json.RawMessage, progress fu
 			"start_line":      start + 1, // 1-indexed; TUI draws the gutter
 			"lines_truncated": truncLines,
 			"bytes_truncated": truncBytes,
-			"total_lines":     len(lines),
+			"total_lines":     start + len(lines),
 		},
 	}, nil
+}
+
+// skipLines advances r past n lines, or to the end of the file if it has
+// fewer, and returns how many lines it passed.
+func skipLines(r *bufio.Reader, n int) (int, error) {
+	skipped, inLine := 0, false
+	for skipped < n {
+		chunk, err := r.ReadSlice('\n')
+		inLine = inLine || len(chunk) > 0
+		switch err {
+		case nil:
+			skipped, inLine = skipped+1, false
+		case bufio.ErrBufferFull:
+			// The line is longer than the buffer; keep reading it.
+		case io.EOF:
+			if inLine {
+				skipped++ // a last line without \n
+			}
+			return skipped, nil
+		default:
+			return skipped, err
+		}
+	}
+	return skipped, nil
 }
 
 func resolvePath(cwd, p string) string {
