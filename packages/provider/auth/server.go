@@ -147,7 +147,7 @@ func APIKeyProviders() []string {
 		"xiaomi", "xiaomi-token-plan-ams", "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp",
 		"minimax", "minimax-cn", "fireworks", "vercel-ai-gateway",
 		"opencode", "opencode-go", "amazon-bedrock", "google-vertex", "azure-openai-responses",
-		"github-copilot", "cloudflare-workers-ai", "cloudflare-ai-gateway",
+		"github-copilot", "cloudflare-workers-ai", "cloudflare-ai-gateway", "aiapi-network",
 	}
 }
 

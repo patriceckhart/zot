@@ -244,6 +244,8 @@ func defaultModelForEndpoint(prov, baseURL string) string {
 		return "deepseek-ai/deepseek-v4-flash"
 	case "atlara":
 		return "DeepSeek-V4.1-Flash"
+	case "aiapi-network":
+		return "deepseek-v4.1-flash"
 	case "mistral":
 		return "mistral-large-latest"
 	case "zai":
@@ -293,6 +295,7 @@ var knownProviders = []string{
 	"opencode", "opencode-go",
 	"amazon-bedrock", "google-vertex", "azure-openai-responses",
 	"github-copilot", "cloudflare-workers-ai", "cloudflare-ai-gateway",
+	"aiapi-network",
 }
 
 func isKnownProvider(name string) bool {
@@ -606,11 +609,11 @@ func resolve(ctx context.Context, args Args, requireCred, inferenceOnly bool) (R
 		}
 		err = nil
 	}
-	// CloudGPU, Impact Relay and Atlara model IDs can be bare names that match
+	// CloudGPU, Impact Relay, Atlara and AI API model IDs can be bare names that match
 	// another provider's catalog entry (Atlara also serves vendor/model IDs).
 	// Preserve explicit selections before asynchronous discovery completes;
 	// the API validates unknown IDs.
-	if err != nil && (provName == "cloudgpu" || provName == "impact-relay" || provName == "atlara") {
+	if err != nil && (provName == "cloudgpu" || provName == "impact-relay" || provName == "atlara" || provName == "aiapi-network") {
 		resolvedModel = provider.Model{
 			Provider: provName, ID: model, DisplayName: model,
 			ContextWindow: 32768, MaxOutput: 4096, Source: "gateway",
@@ -1146,6 +1149,8 @@ func (r Resolved) NewClient() provider.Client {
 		return wrap(provider.NewAtlasCloud(r.Credential, r.BaseURL))
 	case "atlara":
 		return wrap(provider.NewAtlara(r.Credential, r.BaseURL))
+	case "aiapi-network":
+		return wrap(provider.NewAIAPINetwork(r.Credential, r.BaseURL))
 	case "zai":
 		return wrap(provider.NewZAI(r.Credential, r.BaseURL))
 	case "xiaomi":
@@ -1514,6 +1519,8 @@ func envVarName(providerID string) string {
 		return "ATLASCLOUD"
 	case "atlara":
 		return "ATLARA"
+	case "aiapi-network":
+		return "AIAPI_NETWORK"
 	case "mistral":
 		return "MISTRAL"
 	case "zai":

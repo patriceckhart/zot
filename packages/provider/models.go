@@ -393,6 +393,18 @@ var Catalog = []Model{
 		BaseURL: atlaraDefaultBaseURL,
 	},
 
+	// ---- AI API (aiapi.network) ----
+	// Seed entry only: deepseek-v4.1-flash is the default returned by
+	// defaultModelForProvider so it resolves offline. Limits from
+	// https://aiapi.network/models/deepseek-v4.1-flash (2026-12-31); prices
+	// change often, so they come from discovery only.
+	{
+		Provider: "aiapi-network", ID: "deepseek-v4.1-flash", DisplayName: "DeepSeek V4.1 Flash (AI API)",
+		Input:         []string{"text", "image"},
+		ContextWindow: 1048576, MaxOutput: 384000, Reasoning: true,
+		BaseURL: aiapiNetworkDefaultBaseURL,
+	},
+
 	// ---- Anthropic / newer families ----
 	{
 		Provider: "anthropic", ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5",
